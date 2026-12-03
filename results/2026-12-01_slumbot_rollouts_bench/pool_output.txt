@@ -1,0 +1,22 @@
+preflop: real rows 1921-1984, real games 122944-126976
+flop: real rows 385-448, real games 24640-28672
+
+V100
+  preflop (439 leaves),   1024 games per call: 3,509, 9,446 games/s (repeats); warm: 13.44 s for 126976 games, act_batch 33%; real games/s 9,146-9,446
+  preflop (439 leaves),   4096 games per call: 9,555, 9,686 games/s (repeats); warm: 13.53 s for 131072 games, act_batch 31%; real games/s 9,085-9,383
+  preflop (439 leaves),  16384 games per call: 10,340, 10,391 games/s (repeats); warm: 12.61 s for 131072 games, act_batch 38%; real games/s 9,747-10,066
+  preflop (439 leaves),  65536 games per call: 10,326, 10,324 games/s (repeats); warm: 25.39 s for 262144 games, act_batch 35%; real games/s 4,842-5,001
+     flop (33 leaves),   1024 games per call: 13,483, 12,596 games/s (repeats); warm:  2.28 s for 28672 games, act_batch 26%; real games/s 10,825-12,596
+     flop (33 leaves),   4096 games per call: 12,700, 13,469 games/s (repeats); warm:  2.43 s for 32768 games, act_batch 25%; real games/s 10,128-11,785
+     flop (33 leaves),  16384 games per call: 12,918, 13,030 games/s (repeats); warm:  5.03 s for 65536 games, act_batch 30%; real games/s 4,899-5,701
+     flop (33 leaves),  65536 games per call: 13,062, 13,218 games/s (repeats); warm: 19.83 s for 262144 games, act_batch 36%; real games/s 1,242-1,446
+
+H200
+  preflop (439 leaves),   1024 games per call: 5,586, 22,029 games/s (repeats); warm:  5.76 s for 126976 games, act_batch 35%; real games/s 21,329-22,029
+  preflop (439 leaves),   4096 games per call: 25,108, 25,173 games/s (repeats); warm:  5.21 s for 131072 games, act_batch 36%; real games/s 23,612-24,386
+  preflop (439 leaves),  16384 games per call: 25,149, 25,372 games/s (repeats); warm:  5.17 s for 131072 games, act_batch 50%; real games/s 23,799-24,579
+  preflop (439 leaves),  65536 games per call: 25,774, 25,493 games/s (repeats); warm: 10.28 s for 262144 games, act_batch 40%; real games/s 11,956-12,348
+     flop (33 leaves),   1024 games per call: 32,997, 28,336 games/s (repeats); warm:  1.01 s for 28672 games, act_batch 20%; real games/s 24,351-28,336
+     flop (33 leaves),   4096 games per call: 36,268, 36,017 games/s (repeats); warm:  0.91 s for 32768 games, act_batch 22%; real games/s 27,083-31,515
+     flop (33 leaves),  16384 games per call: 31,625, 31,436 games/s (repeats); warm:  2.08 s for 65536 games, act_batch 29%; real games/s 11,819-13,753
+     flop (33 leaves),  65536 games per call: 31,257, 31,754 games/s (repeats); warm:  8.26 s for 262144 games, act_batch 40%; real games/s 2,985-3,473

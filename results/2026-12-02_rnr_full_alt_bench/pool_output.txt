@@ -1,0 +1,42 @@
+
+######## alt = cbv: 100 hands, 212 solves
+    street solves cached                     alt used   free_leaves  known_leaves           alt  alt_rollouts  alt_contract           cfr         total
+   preflop     93     91                cbv 1, none 1          5.44         20.17          2.53          0.00          0.00          6.69         35.26
+      flop     60      0                       cbv 60          1.70          4.78          0.62          0.00          0.00          2.45         10.39
+      turn     42      0                       cbv 42          0.94          2.02          1.84          0.00          0.00          3.24          8.83
+     river     17      0                       cbv 17          0.26          0.16          2.45          0.00          0.00          3.98          7.63
+  per hand: solve time 11.9 s (postflop 11.2 s, alt 1.61 s); hands 50-99: 8.4 s (postflop 8.4, alt 0.47)
+  alt_mean (chips/unit) by street, fresh solves with a gadget:
+     preflop: n   1, mean   +13.81, median   +13.81, min   +13.81, max   +13.81
+        flop: n  60, mean   +10.66, median    +9.53, min    +3.59, max   +26.99
+        turn: n  42, mean   +12.78, median   +14.24, min  -112.23, max   +45.33
+       river: n  17, mean   +18.08, median   +15.34, min   -24.27, max   +77.16
+
+######## alt = prof_cf: 100 hands, 233 solves
+    street solves cached                     alt used   free_leaves  known_leaves           alt  alt_rollouts  alt_contract           cfr         total
+   preflop     93     91                cbv 1, none 1          5.13         15.62          3.91          0.00          0.00          6.43         31.61
+      flop     63      0                   prof_cf 63          1.73          4.61          0.13          0.12          0.00          2.46          9.76
+      turn     44      0                   prof_cf 44          1.02          1.60          0.08          0.06          0.00          2.76          6.15
+     river     33      0                   prof_cf 33          0.41          0.13          0.09          0.06          0.00          3.23          4.61
+  per hand: solve time 11.0 s (postflop 10.4 s, alt 0.23 s); hands 50-99: 9.4 s (postflop 9.4, alt 0.10)
+  alt_mean (chips/unit) by street, fresh solves with a gadget:
+     preflop: n   1, mean   +13.81, median   +13.81, min   +13.81, max   +13.81
+        flop: n  63, mean    +1.00, median    +1.52, min   -16.17, max    +7.53
+        turn: n  44, mean    -0.43, median    -0.16, min   -18.23, max    +9.67
+       river: n  33, mean    -1.16, median    +0.10, min   -35.43, max    +9.72
+
+######## same state in both runs (hand, history, street), fresh solves
+      flop prof_cf run used prof_cf: n  48, cbv    +9.84, prof_cf    +1.00, difference mean    -8.84 median    -7.81
+   preflop prof_cf run used     cbv: n   1, cbv   +13.81, prof_cf   +13.81, difference mean    -0.00 median    -0.00
+     river prof_cf run used prof_cf: n   2, cbv    +8.58, prof_cf    -1.49, difference mean   -10.06 median   -10.06
+      turn prof_cf run used prof_cf: n  13, cbv   +11.75, prof_cf    -0.90, difference mean   -12.65 median   -10.43
+
+######## time per fresh postflop solve over the run (s): mean, median, max
+   2026-11-30 timing run, 10 hands: solves  14; alt  3.91  4.32 11.84; cfr  4.11  4.87  5.92; total 14.31
+                     cbv hands 0-9: solves  14; alt  4.36  4.80 11.77; cfr  4.60  5.36  7.44; total 14.08
+                   cbv hands 10-49: solves  55; alt  1.30  0.04  6.87; cfr  2.94  2.05  7.57; total  9.18
+                   cbv hands 50-99: solves  50; alt  0.47  0.05  5.58; cfr  2.49  2.08  5.87; total  8.44
+                 prof_cf hands 0-9: solves   9; alt  0.45  0.10  3.22; cfr  4.64  5.85  6.22; total 10.88
+               prof_cf hands 10-49: solves  68; alt  0.09  0.08  0.54; cfr  2.82  2.02  6.13; total  6.91
+               prof_cf hands 50-99: solves  63; alt  0.08  0.07  0.13; cfr  2.37  2.01  5.74; total  7.45
+  cbv hands 0-9 repeat the timing run's actions: 10/10

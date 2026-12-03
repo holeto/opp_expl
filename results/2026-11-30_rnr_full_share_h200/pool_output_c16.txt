@@ -1,0 +1,21 @@
+N=4: wall 9.9 min, 96 hands, 582 hands per GPU-hour (failed=0); per process: solves 22.3 s/hand, postflop 22.3 s/hand -> 5.6 s/hand per GPU; 0 fresh preflop solves; GPU utilisation mean 40% over 119 samples, peak memory 6817 MiB
+N=6: wall 11.2 min, 144 hands, 775 hands per GPU-hour (failed=0); per process: solves 25.6 s/hand, postflop 25.6 s/hand -> 4.3 s/hand per GPU; 0 fresh preflop solves; GPU utilisation mean 51% over 134 samples, peak memory 10203 MiB
+N=8: wall 13.5 min, 192 hands, 853 hands per GPU-hour (failed=0); per process: solves 30.6 s/hand, postflop 30.3 s/hand -> 3.8 s/hand per GPU; 1 fresh preflop solves; GPU utilisation mean 60% over 162 samples, peak memory 13605 MiB
+4 3000 24.4 s/hand st3: n=18 mean=15.9 st4: n=15 mean=13.1 st5: n=11 mean=9.3 cfr 3.7 known 3.1 free 2.4 alt 3.1
+4 3001 22.8 s/hand st3: n=21 mean=16.7 st4: n=9 mean=13.4 st5: n=8 mean=9.5 cfr 3.7 known 4.4 free 2.3 alt 2.9
+4 3002 21.8 s/hand st3: n=17 mean=18.3 st4: n=11 mean=13.5 st5: n=6 mean=10.4 cfr 3.9 known 4.2 free 3.0 alt 3.2
+4 3003 20.3 s/hand st3: n=16 mean=20.2 st4: n=9 mean=13.0 st5: n=4 mean=12.1 cfr 3.8 known 5.2 free 3.6 alt 3.1
+6 3000 27.5 s/hand st3: n=18 mean=20.0 st4: n=14 mean=16.0 st5: n=7 mean=10.8 cfr 4.3 known 4.1 free 3.3 alt 3.8
+6 3001 26.9 s/hand st3: n=21 mean=19.6 st4: n=9 mean=15.9 st5: n=8 mean=11.2 cfr 4.4 known 4.9 free 2.9 alt 3.6
+6 3002 25.9 s/hand st3: n=17 mean=21.5 st4: n=11 mean=16.2 st5: n=6 mean=12.9 cfr 4.5 known 4.5 free 4.0 alt 4.0
+6 3003 25.5 s/hand st3: n=16 mean=25.7 st4: n=9 mean=15.8 st5: n=4 mean=14.5 cfr 4.6 known 6.3 free 5.0 alt 3.7
+6 3004 24.1 s/hand st3: n=14 mean=23.6 st4: n=9 mean=18.1 st5: n=7 mean=12.2 cfr 5.0 known 4.5 free 3.7 alt 4.9
+6 3005 23.7 s/hand st3: n=15 mean=23.9 st4: n=7 mean=19.1 st5: n=5 mean=15.1 cfr 4.8 known 6.2 free 4.3 alt 4.2
+8 3000 33.3 s/hand st3: n=18 mean=22.7 st4: n=14 mean=18.7 st5: n=9 mean=14.4 cfr 5.0 known 4.2 free 4.5 alt 4.3
+8 3001 32.0 s/hand st3: n=21 mean=24.1 st4: n=9 mean=17.7 st5: n=8 mean=12.8 cfr 4.9 known 5.6 free 4.0 alt 4.2
+8 3002 31.7 s/hand st3: n=17 mean=26.1 st4: n=11 mean=20.5 st5: n=6 mean=15.1 cfr 5.2 known 5.5 free 5.3 alt 4.8
+8 3003 28.4 s/hand st3: n=13 mean=34.8 st4: n=8 mean=22.7 st5: n=3 mean=16.0 cfr 6.2 known 7.4 free 7.2 alt 5.7
+8 3004 28.0 s/hand st3: n=14 mean=26.8 st4: n=9 mean=21.5 st5: n=7 mean=15.0 cfr 6.0 known 5.0 free 4.1 alt 6.0
+8 3005 32.6 s/hand st3: n=17 mean=26.6 st4: n=11 mean=18.5 st5: n=8 mean=16.0 cfr 4.8 known 6.2 free 4.7 alt 4.5
+8 3006 28.4 s/hand st3: n=16 mean=25.9 st4: n=10 mean=19.6 st5: n=5 mean=14.1 cfr 5.5 known 5.6 free 4.6 alt 4.9
+8 3007 30.3 s/hand st3: n=15 mean=26.2 st4: n=10 mean=17.2 st5: n=8 mean=13.5 cfr 5.3 known 5.6 free 3.7 alt 4.0

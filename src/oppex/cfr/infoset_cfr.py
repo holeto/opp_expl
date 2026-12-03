@@ -143,6 +143,71 @@ def best_response(game: InfosetGame) -> tuple[float, np.ndarray, np.ndarray, np.
   return float(vals[tree.root]), vals[:n], act, t_best
 
 
+class Tables(NamedTuple):
+  """Our regret and strategy-sum accumulators, float32 (the shared JAX update rule)."""
+
+  regret: np.ndarray       # (n_nodes, 1, A)
+  ssum: np.ndarray
+  leaf_regret: np.ndarray  # (n_leaves, 1, T)
+  leaf_ssum: np.ndarray
+
+
+def init_tables(lay: _Layout, n_leaves: int, n_t: int) -> Tables:
+  n, n_act = lay.src.shape
+  return Tables(np.zeros((n, 1, n_act), np.float32), np.zeros((n, 1, n_act), np.float32),
+                np.zeros((n_leaves, 1, n_t), np.float32), np.zeros((n_leaves, 1, n_t), np.float32))
+
+
+def current(lay: _Layout, tables: Tables) -> tuple[np.ndarray, np.ndarray]:
+  """The current ``sigma`` (n_nodes, A) and ``tau`` (n_leaves, T) by regret matching."""
+  legal_leaf = np.ones(tables.leaf_regret[:, 0].shape, bool)
+  sigma = np.asarray(regret_matching_plus(tables.regret, lay.legal))[:, 0]
+  tau = np.asarray(regret_matching_plus(tables.leaf_regret, legal_leaf))[:, 0]
+  return sigma, tau
+
+
+def discount_coef(it: int, linear: bool, discount: Discount | None):
+  """``(weight, coef)`` of iteration ``it`` for ``solver._accumulate``."""
+  if discount is None:
+    return (float(it) if linear else 1.0), None
+  ta, tb = it ** discount.alpha, it ** discount.beta
+  return 1.0, (ta / (ta + 1.0), tb / (tb + 1.0), (it / (it + 1.0)) ** discount.gamma)
+
+
+def update(game: InfosetGame, lay: _Layout, tables: Tables, sigma, tau, it: int, *,
+           plus: bool = False, linear: bool = False,
+           discount: Discount | None = DCFR) -> Tables:
+  """One CFR update of our tables at the current ``sigma``, ``tau``.
+
+  ``game`` may change between iterations: the RNR row solver
+  (``rnr_row_cfr``) contracts the free opponent's current strategy into it.
+  """
+  leaf_v = np.asarray(game.leaf_value, np.float64)
+  v, ch = _values(game, lay, _edge_weights(lay, sigma), (leaf_v * tau).sum(-1))
+  reach = _own_reach(lay, sigma)
+  leaf_reach = reach[lay.leaf_parent] * np.where(
+    lay.mine[lay.leaf_parent], sigma[lay.leaf_parent, lay.leaf_atom], 1.0)
+  weight, coef = discount_coef(it, linear, discount)
+  delta = np.where(lay.legal & lay.mine[:, None], ch - v[:, None], 0.0)[:, None, :]
+  new_r, new_s = _accumulate(tables.regret, delta, tables.ssum,
+                             (reach[:, None] * sigma)[:, None, :], weight, plus, discount, coef)
+  # Only our nodes learn; the opponent's rows keep their zeros.
+  mine = lay.mine[:, None, None]
+  regret = np.where(mine, np.asarray(new_r), tables.regret)
+  ssum = np.where(mine, np.asarray(new_s), tables.ssum)
+  leaf_delta = (leaf_v - (leaf_v * tau).sum(-1, keepdims=True))[:, None, :]
+  leaf_regret, leaf_ssum = (np.asarray(x) for x in _accumulate(
+    tables.leaf_regret, leaf_delta, tables.leaf_ssum, (leaf_reach[:, None] * tau)[:, None, :],
+    weight, plus, discount, coef))
+  return Tables(regret, ssum, leaf_regret, leaf_ssum)
+
+
+def averages(lay: _Layout, tables: Tables) -> tuple[np.ndarray, np.ndarray]:
+  """The average ``sigma`` (n_nodes, A) and ``tau`` (n_leaves, T)."""
+  legal_leaf = np.ones(tables.leaf_ssum[:, 0].shape, bool)
+  return _average(tables.ssum[:, 0], lay.legal), _average(tables.leaf_ssum[:, 0], legal_leaf)
+
+
 def solve(
   game: InfosetGame, iters: int = 500, *, plus: bool = False, linear: bool = False,
   discount: Discount | None = DCFR,
@@ -153,43 +218,13 @@ def solve(
   never played, the opponent's strategy is inside the contracted values.
   """
   lay = _layout(game)
-  n, n_act = lay.src.shape
-  leaf_v = np.asarray(game.leaf_value, np.float64)
-  n_leaves, n_t = leaf_v.shape
-  # Accumulators in float32, the precision of the shared JAX update rule.
-  regret = np.zeros((n, 1, n_act), np.float32)
-  ssum = np.zeros((n, 1, n_act), np.float32)
-  leaf_regret = np.zeros((n_leaves, 1, n_t), np.float32)
-  leaf_ssum = np.zeros((n_leaves, 1, n_t), np.float32)
-  legal_leaf = np.ones((n_leaves, n_t), bool)
-
+  n_leaves, n_t = np.asarray(game.leaf_value).shape
+  tables = init_tables(lay, n_leaves, n_t)
   for it in range(1, iters + 1):
-    sigma = np.asarray(regret_matching_plus(regret, lay.legal))[:, 0]
-    tau = np.asarray(regret_matching_plus(leaf_regret, legal_leaf))[:, 0]
-    v, ch = _values(game, lay, _edge_weights(lay, sigma), (leaf_v * tau).sum(-1))
-    reach = _own_reach(lay, sigma)
-    leaf_reach = reach[lay.leaf_parent] * np.where(
-      lay.mine[lay.leaf_parent], sigma[lay.leaf_parent, lay.leaf_atom], 1.0)
-
-    if discount is None:
-      weight, coef = (float(it) if linear else 1.0), None
-    else:
-      ta, tb = it ** discount.alpha, it ** discount.beta
-      weight, coef = 1.0, (ta / (ta + 1.0), tb / (tb + 1.0),
-                           (it / (it + 1.0)) ** discount.gamma)
-    delta = np.where(lay.legal & lay.mine[:, None], ch - v[:, None], 0.0)[:, None, :]
-    new_r, new_s = _accumulate(regret, delta, ssum, (reach[:, None] * sigma)[:, None, :],
-                               weight, plus, discount, coef)
-    # Only our nodes learn; the opponent's rows keep their zeros.
-    mine = lay.mine[:, None, None]
-    regret = np.where(mine, np.asarray(new_r), regret)
-    ssum = np.where(mine, np.asarray(new_s), ssum)
-    leaf_delta = (leaf_v - (leaf_v * tau).sum(-1, keepdims=True))[:, None, :]
-    leaf_regret, leaf_ssum = (np.asarray(x) for x in _accumulate(
-      leaf_regret, leaf_delta, leaf_ssum, (leaf_reach[:, None] * tau)[:, None, :],
-      weight, plus, discount, coef))
-
-  return _average(ssum[:, 0], lay.legal), _average(leaf_ssum[:, 0], legal_leaf)
+    sigma, tau = current(lay, tables)
+    tables = update(game, lay, tables, sigma, tau, it, plus=plus, linear=linear,
+                    discount=discount)
+  return averages(lay, tables)
 
 
 def _average(ssum, legal):

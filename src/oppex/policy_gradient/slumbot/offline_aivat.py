@@ -46,11 +46,19 @@ from .rollouts import _advance
 # ── Saved solves ─────────────────────────────────────────────────────────────
 
 
-def save_hand_solves(path: str, solves: list, h: int, depth: int | None) -> None:
-  """Writes the played ``solves`` of one hand, restricted to Slumbot's hand ``h``."""
+def save_hand_solves(path: str, solves: list, h: int, depth: int | None,
+                     ours: int | None = None) -> None:
+  """Writes the played ``solves`` of one hand, restricted to Slumbot's hand ``h``.
+
+  Full-range RNR solves (``rnr_full.py``, dicts) are also restricted to our hand
+  ``ours`` (``_full_range_arrays``); ``load_hand_solves`` does not read them yet.
+  """
   arrays = {"n": np.array(len(solves)), "h": np.array(h),
             "depth": np.array(-1 if depth is None else depth)}
   for i, sol in enumerate(solves):
+    if isinstance(sol, dict):
+      arrays.update(_full_range_arrays(f"s{i}_", sol, h, ours))
+      continue
     nodes = sorted(sol.pi)
     arrays.update({
       f"s{i}_history": np.array(sol.stats["history"], np.int32),
@@ -65,11 +73,47 @@ def save_hand_solves(path: str, solves: list, h: int, depth: int | None) -> None
       f"s{i}_pi": np.stack([np.asarray(sol.pi[n])[h] for n in nodes]) if nodes
                   else np.zeros((0, 0)),
     })
+    free = getattr(sol, "free", None)
+    if free is not None:
+      # An RNR solve (rnr_resolving.py, UNSAFE): its diagnostics, and the free
+      # opponent's gate, alternative values and our mass per opponent hand.
+      arrays[f"s{i}_rnr_stats"] = np.array(json.dumps(free.get("stats", {})))
+      for k in ("gate", "alt", "mass"):
+        if k in free:
+          arrays[f"s{i}_free_{k}"] = np.asarray(free[k], np.float32)
   # Replaced atomically, so a killed job never leaves half a file.
   tmp = path + ".tmp"
   with open(tmp, "wb") as f:
     np.savez_compressed(f, **arrays)
   os.replace(tmp, path)
+
+
+def _full_range_arrays(pre: str, sol: dict, h: int, ours: int) -> dict:
+  # One full-range RNR solve at our hand `ours` and Slumbot's hand `h`: our
+  # strategy at each of our nodes and our continuation at each leaf, the known
+  # leaf table at the two buckets, and the free opponent's gate and alt at h.
+  # The model, payoffs and h's leaf rollouts are left to the AIVAT replay.
+  paths = sorted(sol["rows"])
+  width = max([len(q) for q in paths + sol["leaf_paths"]] + [1])
+  pad = lambda qs: np.array([list(q) + [-1] * (width - len(q)) for q in qs] or
+                            np.zeros((0, width)), np.int32).reshape(len(qs), width)
+  b = sol["bucket"]
+  return {
+    f"{pre}kind": np.array("rnr_full"),
+    f"{pre}history": np.array(sol["history"], np.int32),
+    f"{pre}board": np.array(sol["board"], np.int32),
+    f"{pre}ours": np.array(ours),
+    f"{pre}node_paths": pad(paths),
+    f"{pre}sigma": np.stack([np.asarray(sol["rows"][q])[ours] for q in paths]).astype(np.float32)
+                   if paths else np.zeros((0, 0), np.float32),
+    f"{pre}leaf_paths": pad(sol["leaf_paths"]),
+    f"{pre}tau": np.asarray(sol["tau"])[:, ours],
+    f"{pre}buckets": np.array([b[ours], b[h]], np.int32),
+    f"{pre}known": np.asarray(sol["known"])[:, :, b[ours], b[h]],
+    f"{pre}gate": np.asarray(sol["gate"])[h],
+    f"{pre}alt": np.asarray(sol["alt"])[h],
+    f"{pre}stats": np.array(json.dumps(sol["stats"], default=float)),
+  }
 
 
 def load_hand_solves(path: str, rules, seat: int) -> list[Solution]:

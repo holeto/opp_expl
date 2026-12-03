@@ -1,0 +1,84 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-11-27_rnr_unsafe_sweep
+question: First sweep of UNSAFE per-hand RNR re-solving against LocalSlumbot (p = 0.05-0.5, 1000 hands each), to choose p for a long run; how do winnings and play compare with base-fix (p = 1 equivalent) on the same deals?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with UNSAFE per-hand RNR (oppex.policy_gradient.rnr_resolving.RNRResolver, slumbot/rnr_agent.py; notes/hunl_unsafe_rnr.md)
+  settings:
+    known_branch: base-fix unchanged (Slumbot's exact model marginalised over the translation type, depth 4, matrix leaves = blueprint and its fold/call/raise biases (factor 5), 128 rollouts per leaf and continuation against Slumbot in real chips, real terminal payoffs), weight p
+    free_branch: Resolve gadget against a free opponent, weight 1 - p (variant B weights: every opponent hand compatible with the board enters with reach 1); our held hand is the only free row (root reach = product of our played probabilities), every other hand is fixed at the blueprint (root reach = blueprint probability of our past actions; blueprint inside the subgame; unbiased continuation at leaves); alt = the opponent's per-unit best-response value against our range at the blueprint (CBV); tree chips; showdowns via equity.board_sign_matrix
+    free_leaves: opponent hands in 8 equal-count buckets by equity against our blueprint range at the root; 16 games per (leaf, bucket, continuation pair), 4x4 pairs for our row and 4 for the fixed rows (FreeLeafRollouts)
+    solver: oppex.cfr.rnr_row_cfr, simultaneous DCFR (1.5, 0, 2), 500 iterations; our step infoset_cfr.update on the game with the free branch contracted in, the opponent's step one jitted float32 JAX call
+    seeds: rollout seeds hash (run seed, seat, our cards, history, board) (seed_rule=state)
+    preflop_ev: equity.preflop_ev_matrix(n_boards=200_000)
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: src/oppex/policy_gradient/rnr_resolving.py, src/oppex/cfr/rnr_row_cfr.py, src/oppex/policy_gradient/slumbot/rnr_agent.py, scripts/policy_gradient/validate_rnr_resolving.py (new); src/oppex/policy_gradient/resolving.py (seed_rule, FreeLeafRollouts, solve hook), src/oppex/cfr/infoset_cfr.py (step factored out, bit-identical), src/oppex/cfr/equity.py (board_sign_matrix), src/oppex/policy_gradient/slumbot/play.py (--rnr-p, --free-buckets, --free-games, --seed-rule), src/oppex/policy_gradient/slumbot/offline_aivat.py (saves RNR diagnostics) (modified); plus the public-tree RNR of 2026-11-26_rnr_leduc_public
+  how_known: md5 of the cluster sources equals the local files on 2026-11-27; the cluster files were last modified at 21:07 on 2026-11-26, before both jobs started; git status in the local tree
+jobs:
+- id: 12107011
+  name: slumbot_rnr_validate_cpu
+  start: 2026-11-26T21:37:20
+  end: 2026-11-26T22:08:26
+  tasks: 1
+  state: COMPLETED
+  partition: cpufast
+  time_limit: 04:00:00
+  cpus_per_task: 4
+  mem: 16G
+  note: validation before the sweep; 6 hands (seed 2000) of base-fix with --seed-rule state and of --rnr-p 1, identical decision by decision (20 decisions); 6 hands at --rnr-p 0.3 for timing (about 240 s per hand)
+- id: 12107398
+  name: slumbot_rnr_sweep_cpu
+  start: 2026-11-26T22:35:26
+  end: 2026-11-27T09:00:54
+  tasks: 150
+  state: 150 COMPLETED
+  partition: cpufast (nodes n01-n04, n06-n08)
+  time_limit: 04:00:00
+  cpus_per_task: 4
+  mem: 16G
+  array: 0-149%40 (task i: p = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5][i / 25], seed 2000 + i % 25)
+  elapsed_per_task: 2:00 to 3:16
+variants:
+- name: rnr_unsafe_p{p}
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --leaf-mode rollouts --call-streets 0 --hands 40 --seed {seed} --rnr-p {p} --save-solves --out checkpoints/qmmd_hunl_560k/local/rnr_sweep/p{p}_s{seed}.jsonl
+  p: [0.05, 0.1, 0.2, 0.3, 0.4, 0.5]
+  seeds: 2000-2024
+  hands_per_seed: 40
+  total_hands: 1000 per p (6000)
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8
+    free_games: 16
+    hands: 40
+    lbr: null
+    leaf_games: 128
+    leaf_mode: rollouts
+    min_interval: 1.0
+    model: slumbot
+    opponent: local
+    params: params
+    resolve: true
+    rnr_p: "{p}"
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: true
+    seed_rule: null (the RNR resolver's default, state)
+    trace_refusals: false
+reference:
+  source: base-fix (results/2026-11-19_base_fix_100k), hands 0-39 of seeds 2000-2024 — the same 1000 deals and Slumbot translation types (checked, 0 differ)
+evaluation: raw winnings, no AIVAT (solves saved)
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-11-27_rnr_unsafe_sweep/pool.py); its output is pool_output.txt
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_sweep/p{p}_s{2000-2024}.{jsonl,solves}
+  - checkpoints/qmmd_hunl_560k/local/rnr_validate/
+  local: []

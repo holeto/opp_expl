@@ -1,0 +1,11 @@
+start 2026-11-26T20:41:58+01:00
+Per-hand (UNSAFE) RNR re-solving, 10 BB limp game, chump model; 300 DCFR iterations per row; BB per hand. Model: best response wins +0.72174, the LP Nash +0.43414
+     p               strategy  seat   vs model      worst       expl          F   time
+   0.5       joint RNR (safe)    SB   +0.63399   -0.10524  7.961e-02   +0.26438 
+   0.5       joint RNR (safe)    BB   +0.72129   +0.01739  8.232e-03   +0.36934 
+   0.5       joint RNR (safe)  mean   +0.67764   -0.04392  4.392e-02   +0.31686   259s
+       1. one row re-solved against the joint RNR: largest drop in F +1.04e-04 BB over 80 rows (160s)
+   0.5     per-hand from Nash    SB   +0.70786   -0.31484  2.892e-01   +0.19651 
+   0.5     per-hand from Nash    BB   +0.71613   +0.01797  7.653e-03   +0.36705 
+   0.5     per-hand from Nash  mean   +0.71199   -0.14843  1.484e-01   +0.28178  4236s
+end 2026-11-26T22:02:25+01:00 exit 0

@@ -1,0 +1,103 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-11-30_rnr_full_share_h200
+question: Does one H200 play more full-range RNR hands per hour when 2, 4, 6 or 8 processes share it, how much slower does each process get, and when do the CPUs become the limit?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving, as in 2026-11-30_rnr_full_timing (p = 0.2, depth 4, 8 buckets, 8 free / 16 known games per cell, 500 DCFR iterations, 4096 games per call, caches on)
+  settings:
+    sharing: N independent play_slumbot.py processes started together on one GPU, phases one after the other; JAX preallocation off (XLA_PYTHON_CLIENT_PREALLOCATE=false); job 12123989 N = 1, 2, 4 with 16 CPUs and OMP_NUM_THREADS=4; job 12124121 N = 4, 6, 8 with 16 CPUs and OMP_NUM_THREADS = 16 / N (4, 2, 2); job 12124122 N = 8 with 32 CPUs and OMP_NUM_THREADS=4
+    caches: each phase starts from its own copy of the cache of h200_cacheon_g4096 (2026-11-30_rnr_full_timing), which holds 2 preflop solves and their leaf tables; processes of a phase share that copy
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: as in 2026-11-30_rnr_full_timing; the cluster sources were unchanged since those runs (last modified 12:15 on 2026-11-30); locally only the docstring of FullRNRResolver.__init__ has changed since
+  how_known: md5 comparison on 2026-11-30 for the timing runs, file modification times on the cluster, git status in the local tree
+jobs:
+- id: 12123989
+  name: rnr_full_share_h200
+  start: 2026-11-30T18:27:57
+  end: 2026-11-30T18:51:49
+  tasks: 1
+  state: COMPLETED (every process exited 0)
+  partition: h200fast (h03, NVIDIA H200 NVL 143 GB)
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 96G
+  gpus: 1
+  elapsed_per_phase: N=1 7.1 min, N=2 7.3 min, N=4 9.4 min
+- id: 12124121
+  name: rnr_full_share_h200 (NS="4 6 8" TAG=c16)
+  start: 2026-11-30T19:05:07
+  end: 2026-11-30T19:39:41
+  tasks: 1
+  state: COMPLETED (every process exited 0)
+  partition: h200fast (h01, NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 128G
+  gpus: 1
+  elapsed_per_phase: N=4 9.9 min, N=6 11.2 min, N=8 13.5 min
+- id: 12124122
+  name: rnr_full_share_h200 (NS="8" TAG=c32)
+  start: 2026-11-30T19:05:07
+  end: 2026-11-30T19:16:16
+  tasks: 1
+  state: COMPLETED (every process exited 0)
+  partition: h200fast (h03, NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 32
+  mem: 128G
+  gpus: 1
+  elapsed_per_phase: N=8 11.1 min
+variants:
+- name: n{N}_s{seed}
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 24 --seed {seed} --full-rnr-p 0.2 --full-games-per-call 4096 --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/share{_TAG}_n{N} --out checkpoints/qmmd_hunl_560k/local/rnr_full_share{_TAG}/n{N}_s{seed}.jsonl
+  N: "[1, 2, 4] (12123989, no tag), [4, 6, 8] (12124121, tag c16), [8] (12124122, tag c32)"
+  seeds: 3000 .. 3000 + N - 1 in phase N
+  hands_per_seed: 24 (12 duplicate pairs)
+  total_hands: 168 + 432 + 192 = 792
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused)
+    free_games: 16 (unused)
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/share{_TAG}_n{N}
+    full_free_games: 8
+    full_games_per_call: 4096
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 24
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_share{_TAG}/n{N}_s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: "{seed}"
+    seed_rule: null (unused)
+    trace_refusals: false
+evaluation: timing only
+pooling: pool.py, run from the project root on the cluster with the job log and the output directory as arguments (uv run --no-sync python - <job log> [<output dir>] < results/2026-11-30_rnr_full_share_h200/pool.py); outputs pool_output.txt (12123989), pool_output_c16.txt (12124121, dir rnr_full_share_c16), pool_output_c32.txt (12124122, dir rnr_full_share_c32)
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_share{,_c16,_c32}/n{N}_s{seed}.{jsonl,log}
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_share{,_c16,_c32}/n{N}_gpu.csv (nvidia-smi every 5 s)
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/share{,_c16,_c32}_n{N}/
+  - <cluster job logs>/rnr_full_share_h200_{12123989,12124121,12124122}.out
+  local: []

@@ -1,0 +1,49 @@
+# Configuration of one experiment. command: the CLI call ({seed} is the seed where one exists);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory.
+experiment: 2026-11-26_rnr_preflop_rows
+question: How unsafe is per-hand RNR re-solving (only the held hand re-solved, our other hands fixed at the parent; the option chosen for the first HUNL sweep, notes/hunl_unsafe_rnr.md) in a game where its exploitability can be measured exactly, compared with the joint (safe) RNR?
+checkpoint: null
+opponent: chump (always call) and perturbed (the LP Nash with half of its folds facing an all-in turned into calls), as in 2026-11-26_rnr_preflop_*
+reference:
+  source: joint RNR at the same p (oppex.cfr.general.rnr.full_rnr, 1000 alternating DCFR iterations), computed in the run; sequence-form LP of the game (game value -0.025627 BB to the SB)
+agent:
+  type: per-hand RNR re-solving (UNSAFE), oppex.cfr.rnr_row_cfr
+  settings:
+    game: preflop HUNL 10 BB limp tree with stake*EV showdowns (200,000-board MC equity), as scripts/rnr_preflop.py
+    row_solve: one solve per (seat, our hand), rooted at the start of the hand (the whole tree, no leaves); maximises p*(value vs the model) + (1-p)*(Resolve gadget vs a free opponent), our other hands fixed at the parent, the opponent free per hand with a FOLLOW/TERMINATE gate; alt = the opponent's per-unit best-response value against the parent; 300 simultaneous DCFR iterations
+    check_1: parent = the joint RNR solution; 40 random hands per seat re-solved one at a time; F of the strategy with that row replaced must not drop by more than 1e-3 BB
+    compound: parent = the LP Nash (the blueprint's stand-in); every hand of each seat re-solved on its own and all rows replaced; exact metrics of the compound
+    metrics: BB per hand per seat and mean; value vs the model; worst case; exploitability of our strategy alone (seat LP value - worst case); F = p*vs_model + (1-p)*worst
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: the public-tree RNR (logged in 2026-11-26_rnr_leduc_public) plus src/oppex/cfr/rnr_row_cfr.py (first version, numpy float64), src/oppex/cfr/infoset_cfr.py (step factored out, bit-identical), scripts/rnr_preflop_rows.py
+  how_known: git status at the start of the runs. rnr_row_cfr.py was rewritten during the runs (a jitted float32 opponent step, bucketed leaves); the runs had imported the numpy version. The preflop tree has no leaves, so the algorithm is the same; rerunning with the current code gives float32-level differences.
+jobs:
+- id: null
+  name: local, 6 processes (chump and perturbed x p = 0.1, 0.3, 0.5), one thread each
+  start: 2026-11-26T20:41:58+01:00
+  end: 2026-11-26T22:02:58+01:00
+  tasks: 6 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2), shared with other local runs
+runtime:
+  wall_time: about 81 min per process (joint RNR ~260 s, check 1 ~160 s, compound ~4230 s for 2652 row solves)
+  how_known: start/end timestamps in the logs, per-row times printed by the script
+variants:
+- name: rnr_preflop_rows
+  command: uv run python scripts/rnr_preflop_rows.py --model {chump|perturbed} --p {0.1|0.3|0.5}
+  seeds: none (deterministic; check 1 samples hands with seed 0)
+  resolved_args:
+    perturb: 0.5
+    bb: 10.0
+    boards: 200000
+    iters: 300
+    truth_iters: 1000
+    sample: 40
+    check1_tol: 0.001
+pooling: none; summary.md copies the numbers printed in the logs
+raw_data:
+  local:
+  - results/2026-11-26_rnr_preflop_rows/run_{chump,perturbed}_p{0.1,0.3,0.5}.log

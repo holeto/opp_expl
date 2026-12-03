@@ -303,9 +303,61 @@ def cfr_step(game, tables: Tables, *, alternating=False, plus=False, linear=Fals
   return cfr_iteration(game, tables, update_player=1, **kw)
 
 
-def solve(game, iters, fixed=None, **scheme) -> Tables:
-  """``iters`` iterations from zero tables; ``fixed`` rows are frozen (``fix_rows``)."""
-  tables, frozen = init_tables(game), None
+def warm_tables(game, sigma, tau, weight: float, iters: int | None = None,
+                mode: str = "regret") -> Tables:
+  """Tables as if the profile ``(sigma, tau)`` had been played for ``weight`` iterations.
+
+  Every strategy sum is ``weight`` times the profile weighted by its owner's
+  reach, so the average starts at the profile. The regrets depend on ``mode``:
+
+  * ``"regret"`` (strategy-based warm starting, Brown & Sandholm 2016):
+    ``weight`` times each action's instantaneous regret under the profile. The
+    first current strategy is then the regret-matching response to it, which
+    can be far from the profile.
+  * ``"policy"``: ``weight`` times the row's largest instantaneous regret,
+    spread over the actions in proportion to the profile, so regret matching
+    first plays the profile itself and moves away as regrets accrue.
+
+  ``iters`` (default ``round(weight)``) is where the DCFR schedule continues
+  from, so the warm tables are discounted like that many earlier iterations.
+  """
+  if mode not in ("regret", "policy"):
+    raise ValueError(f"unknown warm-start mode {mode!r}")
+  lay = layout(game)
+  tv = traverse(game, sigma, tau)
+  t = init_tables(game)
+  regret, ssum = t.regret.copy(), t.strategy_sum.copy()
+  l_regret, l_ssum = t.leaf_regret.copy(), t.leaf_strategy_sum.copy()
+  l_cfv, l_mass = t.leaf_cfv_sum.copy(), t.leaf_mass_sum.copy()
+  for (s, i), lo in lay.rows.items():
+    sl = slice(lo, lo + game.states[s].n_inf[i])
+    inst = np.where(lay.legal[sl], tv.q[s][i] - tv.cfv[s][i][:, None], 0.0)
+    if mode == "regret":
+      regret[sl] = weight * inst
+    else:
+      regret[sl] = weight * np.abs(inst).max(-1, keepdims=True) * sigma[sl]
+    ssum[sl] = weight * tv.reach[s][i][:, None] * sigma[sl]
+  for (s, i), lo in lay.leaf_rows.items():
+    sl = slice(lo, lo + game.states[s].n_inf[i])
+    qi = tv.q[s][i]
+    inst = np.zeros_like(l_regret[sl])
+    inst[:, : qi.shape[1]] = qi - tv.cfv[s][i][:, None]
+    inst = np.where(lay.t_legal[sl], inst, 0.0)
+    l_regret[sl] = (weight * inst if mode == "regret"
+                    else weight * np.abs(inst).max(-1, keepdims=True) * tau[sl])
+    l_ssum[sl] = weight * tv.reach[s][i][:, None] * tau[sl]
+    l_cfv[sl] = weight * tv.cfv[s][i]
+    l_mass[sl] = weight * tv.mass[s][i]
+  return Tables(regret, ssum, int(round(weight)) if iters is None else int(iters), l_regret,
+                l_ssum, l_cfv, l_mass)
+
+
+def solve(game, iters, fixed=None, init: Tables | None = None, **scheme) -> Tables:
+  """``iters`` iterations from zero tables, or from ``init`` (``warm_tables``).
+
+  ``fixed`` rows are frozen (``fix_rows``), also over a warm start.
+  """
+  tables, frozen = (init_tables(game) if init is None else init), None
   if fixed:
     tables, frozen = fix_rows(game, tables, fixed)
     start = tables

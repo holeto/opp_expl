@@ -1,0 +1,48 @@
+start 2026-11-26T16:26:25+01:00
+Preflop HUNL (10 BB limp tree, MC equity 200,000 boards) RNR against the perturbed model (eps 0.5); LP game value to the SB -0.025627 BB (41s)
+  model: best response wins +0.26098 (SB), +0.11577 (BB), mean +0.18838 BB/hand; the LP Nash wins +0.12187; LP Nash exploitability 3.5e-09 / 7.2e-10
+  1. frozen model rows: asserted bit-identical inside every solve
+  2. RNR games (p = 0.3) under random strategies vs p·u(model) + (1-p)·u(free): largest relative error 5.5e-15 (full game and depth-limited, both seats)
+
+RNR walk: root solve 300 iterations, re-solves 1000, full-game RNR 1000; alternating DCFR, PSCFR; BB per hand
+     p   variant  seat   vs model      worst       expl          F  F - F_par F_true - F resolved max exceed   time
+   0.0  full RNR    SB   +0.17958   -0.02563  3.417e-06   -0.02563                                           
+   0.0  full RNR    BB   +0.06407   +0.02562  6.033e-06   +0.02562                                           
+   0.0  full RNR  mean   +0.12182   -0.00000  4.725e-06   -0.00000                                             207s
+   0.0     B+cbv    SB   +0.17972   -0.02566  3.190e-05   -0.02566  +1.93e-07  +2.85e-05   1/2     +7.26e-06 
+   0.0     B+cbv    BB   +0.06344   +0.02560  2.335e-05   +0.02560  +9.77e-06  +1.73e-05   2/2     +2.36e-04 
+   0.0     B+cbv  mean   +0.12158   -0.00003  2.763e-05   -0.00003  +4.98e-06  +2.29e-05                       249s
+       3. p = 0: exploitability of the compound 3.19e-05 (SB) / 2.34e-05 (BB); full-game solve 3.42e-06 / 6.03e-06
+   1.0  full RNR    SB   +0.26098   -0.12945  1.038e-01   +0.26098                                           
+   1.0  full RNR    BB   +0.11577   +0.01516  1.047e-02   +0.11577                                           
+   1.0  full RNR  mean   +0.18838   -0.05715  5.715e-02   +0.18838                                             210s
+   1.0     B+cbv    SB   +0.26098   -0.12882  1.032e-01   +0.26098  +1.30e-08  +2.62e-07   1/2          +nan 
+   1.0     B+cbv    BB   +0.11577   +0.01516  1.047e-02   +0.11577  +5.60e-08  +0.00e+00   2/2          +nan 
+   1.0     B+cbv  mean   +0.18838   -0.05683  5.683e-02   +0.18838  +3.45e-08  +1.31e-07                       190s
+       4. p = 1: |value - best-response value| against the model: compound 3.1e-07 / 1.6e-09, full RNR 4.5e-08 / 1.6e-09 (SB / BB)
+   0.1  full RNR    SB   +0.19664   -0.02649  8.662e-04   -0.00418                                           
+   0.1  full RNR    BB   +0.07381   +0.02513  4.926e-04   +0.03000                                           
+   0.1  full RNR  mean   +0.13523   -0.00068  6.794e-04   +0.01291                                             224s
+   0.1     B+cbv    SB   +0.19663   -0.02651  8.820e-04   -0.00419  +5.26e-08  +1.54e-05   1/2     +5.28e-06 
+   0.1     B+cbv    BB   +0.07546   +0.02494  6.898e-04   +0.02999  +1.76e-06  +1.29e-05   2/2     +4.01e-03 
+   0.1     B+cbv  mean   +0.13604   -0.00079  7.859e-04   +0.01290  +9.04e-07  +1.42e-05                       279s
+   0.1     B+avg    SB   +0.19663   -0.02651  8.818e-04   -0.00419  +1.71e-07  +1.53e-05   1/2     +3.00e-03 
+   0.1     B+avg    BB   +0.07546   +0.02494  6.899e-04   +0.02999  +1.76e-06  +1.29e-05   2/2     +4.04e-03 
+   0.1     B+avg  mean   +0.13604   -0.00079  7.859e-04   +0.01290  +9.67e-07  +1.41e-05                       285s
+   0.1     A+cbv    SB   +0.19663   -0.02651  8.820e-04   -0.00419  +5.26e-08  +1.54e-05   1/2     +5.28e-06 
+   0.1     A+cbv    BB   +0.07561   +0.02492  7.042e-04   +0.02999  +3.71e-06  +1.09e-05   2/2     +4.68e-03 
+   0.1     A+cbv  mean   +0.13612   -0.00079  7.931e-04   +0.01290  +1.88e-06  +1.32e-05                       285s
+   0.5  full RNR    SB   +0.25606   -0.05170  2.607e-02   +0.10218                                           
+   0.5  full RNR    BB   +0.11533   +0.01607  9.556e-03   +0.06570                                           
+   0.5  full RNR  mean   +0.18569   -0.01781  1.781e-02   +0.08394                                             229s
+   0.5     B+cbv    SB   +0.25606   -0.05170  2.608e-02   +0.10218  +1.42e-08  +5.17e-07   1/2     +6.01e-04 
+   0.5     B+cbv    BB   +0.11533   +0.01607  9.557e-03   +0.06570  +8.70e-08  +2.77e-08   2/2     +2.34e-05 
+   0.5     B+cbv  mean   +0.18570   -0.01782  1.782e-02   +0.08394  +5.06e-08  +2.72e-07                       273s
+   0.5     B+avg    SB   +0.25606   -0.05170  2.608e-02   +0.10218  +1.48e-08  +5.16e-07   1/2     +1.28e-01 
+   0.5     B+avg    BB   +0.11533   +0.01607  9.557e-03   +0.06570  +8.69e-08  +2.78e-08   2/2     +2.33e-05 
+   0.5     B+avg  mean   +0.18570   -0.01782  1.782e-02   +0.08394  +5.08e-08  +2.72e-07                       279s
+   0.5     A+cbv    SB   +0.25606   -0.05170  2.608e-02   +0.10218  +1.42e-08  +5.17e-07   1/2     +6.01e-04 
+   0.5     A+cbv    BB   +0.11533   +0.01607  9.557e-03   +0.06570  +6.59e-08  +4.88e-08   2/2     +2.19e-05 
+   0.5     A+cbv  mean   +0.18570   -0.01782  1.782e-02   +0.08394  +4.01e-08  +2.83e-07                       281s
+All checks passed.
+end 2026-11-26T17:17:06+01:00 exit 0

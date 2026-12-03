@@ -288,6 +288,59 @@ def sign_vs_range(our_cards, board) -> np.ndarray:
   return np.where(clash | (cnt == 0), 0.0, tot / np.maximum(cnt, 1.0))
 
 
+@jax.jit
+def _pair_sign_sums(boards, valid, hands):
+  # Σ over the complete boards (n_chunks, chunk, 5) of sign(rank h0 − rank h)
+  # for every hand pair, counting a board only for hands that miss it.
+  rank = jax.vmap(hand_rank7)
+
+  def per_board(board, live):
+    seven = jnp.concatenate([hands, jnp.broadcast_to(board, (hands.shape[0], 5))], 1)
+    ok = live & ~(hands[:, :, None] == board[None, None, :]).any((1, 2))
+    r = rank(seven)
+    sgn = jnp.sign(r[:, None] - r[None, :]).astype(jnp.float32)
+    return jnp.where(ok[:, None] & ok[None, :], sgn, 0.0)
+
+  def per_chunk(carry, xs):
+    return carry + jax.vmap(per_board)(*xs).sum(0), None
+
+  zero = jnp.zeros((hands.shape[0], hands.shape[0]), jnp.float32)
+  tot, _ = jax.lax.scan(per_chunk, zero, (boards, valid))
+  return tot
+
+
+def board_sign_matrix(board) -> np.ndarray:
+  """``(N_HANDS, N_HANDS)`` expected showdown sign of hand ``a`` against hand ``b``.
+
+  The range-against-range counterpart of ``sign_vs_range``: every completion
+  of the 3, 4 or 5 known ``board`` cards is enumerated (1176 on the flop, 48 on
+  the turn) and each pair averaged over the completions that miss both hands.
+  Card removal is folded in like ``EV``: 0 where the hands share a card or
+  either holds a board card. Row ``a`` equals ``sign_vs_range(a, board)``.
+  About 1176 × 1326² comparisons on a flop, so callers cache it per board.
+  """
+  board = [int(c) for c in board]
+  if len(board) not in (3, 4, 5):
+    raise ValueError(f"a postflop board has 3-5 cards; got {board}")
+  deck = [c for c in range(52) if c not in set(board)]
+  k = 5 - len(board)
+  runs = list(itertools.combinations(deck, k))
+  runs = np.array(runs, np.int32).reshape(len(runs), k)
+  boards = np.concatenate([np.tile(np.asarray(board, np.int32), (len(runs), 1)), runs], 1)
+  chunk = min(16, len(boards))
+  n_chunks = -(-len(boards) // chunk)
+  valid = np.arange(n_chunks * chunk) < len(boards)
+  boards = np.concatenate([boards, np.repeat(boards[:1], n_chunks * chunk - len(boards), 0)])
+  tot = np.asarray(_pair_sign_sums(jnp.asarray(boards.reshape(n_chunks, chunk, 5)),
+                                   jnp.asarray(valid.reshape(n_chunks, chunk)),
+                                   _HAND_CARDS_J), np.float64)
+  # A pair of disjoint hands off the board misses C(len(deck) - 4, k) completions.
+  n_pair = float(len(list(itertools.combinations(range(len(deck) - 4), k))))
+  live = ~np.isin(HAND_CARDS, board).any(1)
+  ok = live[:, None] & live[None, :] & (MASK_NP > 0)
+  return np.where(ok, tot / n_pair, 0.0)
+
+
 # ── Validation ───────────────────────────────────────────────────────────────
 
 

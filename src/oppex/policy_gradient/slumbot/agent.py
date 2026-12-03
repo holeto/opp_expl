@@ -199,7 +199,9 @@ class SlumbotResolvingAgent(ResolvingAgent):
         self.stats["zero_prob"] += int(p[st["atom"]] <= 0)
     if h is not None and self.solves_dir is not None and self.resolver.solves:
       path = os.path.join(self.solves_dir, f"hand_{self.stats['hands'] - 1:05d}.npz")
-      save_hand_solves(path, self.resolver.solves, h, self.resolver.depth)
+      c = self.resolver.cards
+      save_hand_solves(path, self.resolver.solves, h, self.resolver.depth,
+                       ours=int(HAND_INDEX[c[0], c[1]]))
 
   def hand_info(self) -> dict:
     info = super().hand_info()

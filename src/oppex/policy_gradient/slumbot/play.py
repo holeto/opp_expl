@@ -396,6 +396,37 @@ def main() -> None:
   ap.add_argument("--call-streets", type=int, default=0,
                   help="with --model slumbot or --lbr: check/call every decision on the first N "
                        "streets and decide only from the next one (slumbot/agent.py, lbr.py)")
+  ap.add_argument("--rnr-p", type=float, default=None,
+                  help="with --resolve --model slumbot: UNSAFE per-hand RNR re-solving, weight p "
+                       "on Slumbot's model and 1 - p on a free opponent "
+                       "(rnr_resolving.py, notes/hunl_unsafe_rnr.md)")
+  ap.add_argument("--seed-rule", choices=("count", "state"), default=None,
+                  help="--resolve's rollout seeds: count (base-fix) or state (a hash of seat, hand, "
+                       "history and board; the default with --rnr-p)")
+  ap.add_argument("--full-rnr-p", type=float, default=None,
+                  help="with --resolve --model slumbot: full-range (safe) RNR re-solving, weight p on "
+                       "Slumbot's model (rnr_full.py)")
+  ap.add_argument("--full-buckets", type=int, default=8,
+                  help="with --full-rnr-p: hand buckets of the leaf tables (notes/bucketing.md)")
+  ap.add_argument("--full-free-games", type=int, default=8,
+                  help="with --full-rnr-p: games per (leaf, bucket pair, continuation pair)")
+  ap.add_argument("--full-known-games", type=int, default=16,
+                  help="with --full-rnr-p: games against Slumbot per (leaf, bucket pair, continuation)")
+  ap.add_argument("--full-cache-dir", default=None,
+                  help="with --full-rnr-p: preflop solve and leaf caches, shared across runs")
+  ap.add_argument("--full-games-per-call", type=int, default=4096,
+                  help="with --full-rnr-p: rollout games per batched call (more on a GPU)")
+  ap.add_argument("--full-alt", choices=["cbv", "prof_cf"], default="cbv",
+                  help="with --full-rnr-p: the gadget's alternative values, the CBV against our "
+                       "range at the blueprint or the previous solve's profile value per card "
+                       "(rnr_full.py, notes/subgame_cfv_options.md)")
+  ap.add_argument("--no-solve-cache", action="store_true", help="with --full-rnr-p")
+  ap.add_argument("--no-leaf-cache", action="store_true", help="with --full-rnr-p")
+  ap.add_argument("--free-buckets", type=int, default=8,
+                  help="with --rnr-p: opponent-hand buckets of the free branch's leaf values")
+  ap.add_argument("--free-games", type=int, default=16,
+                  help="with --rnr-p: rollouts per (leaf, bucket, continuation pair) in the free "
+                       "branch")
   ap.add_argument("--duplicate", action="store_true",
                   help="with --opponent local, random or always_call: hands 2k and 2k+1 replay "
                        "one deal with the seats and cards swapped (policy_gradient/duplicate.py)")
@@ -422,6 +453,10 @@ def main() -> None:
     ap.error("--call-streets needs --model slumbot or --lbr")
   if args.trace_refusals and args.model != "slumbot":
     ap.error("--trace-refusals needs --model slumbot")
+  if args.full_rnr_p is not None and (args.model != "slumbot" or args.rnr_p is not None):
+    ap.error("--full-rnr-p needs --resolve --model slumbot and excludes --rnr-p")
+  if args.rnr_p is not None and (args.model != "slumbot" or args.leaf_mode != "rollouts"):
+    ap.error("--rnr-p needs --resolve --model slumbot --leaf-mode rollouts")
   if args.lbr:
     from ...cfr import equity
     from . import lbr
@@ -441,6 +476,20 @@ def main() -> None:
     if args.model == "slumbot":
       from .agent import SlumbotResolvingAgent as cls
     extra = {"call_streets": args.call_streets} if args.model == "slumbot" else {}
+    if args.seed_rule is not None:
+      extra["seed_rule"] = args.seed_rule
+    if args.full_rnr_p is not None:
+      from .rnr_full_agent import SlumbotFullRNRAgent as cls
+      extra.update(p=args.full_rnr_p, n_buckets=args.full_buckets,
+                   free_games=args.full_free_games, known_games=args.full_known_games,
+                   cache_dir=args.full_cache_dir, solve_cache=not args.no_solve_cache,
+                   leaf_cache=not args.no_leaf_cache, games_per_call=args.full_games_per_call,
+                   alt_kind=args.full_alt)
+    if args.rnr_p is not None:
+      from .rnr_agent import SlumbotRNRAgent as cls
+      extra.update(p=args.rnr_p, free_buckets=args.free_buckets, free_games=args.free_games)
+      print(f"UNSAFE per-hand RNR re-solving, p = {args.rnr_p} (notes/hunl_unsafe_rnr.md)",
+            flush=True)
     agent = cls(args.run_dir, args.checkpoint, args.params,
                 equity.preflop_ev_matrix(n_boards=200_000, progress=False),
                 depth=args.depth, leaf_games=args.leaf_games, iters=args.cfr_iters,
@@ -453,6 +502,8 @@ def main() -> None:
   else:
     agent = TreeAgent(args.run_dir, args.checkpoint, args.params)
   tag = (f"lbr_{args.lbr}_c{args.call_streets}_" if args.lbr
+         else f"rnr_unsafe_p{args.rnr_p:g}_" if args.rnr_p is not None
+         else f"rnr_full_p{args.full_rnr_p:g}_" if args.full_rnr_p is not None
          else "resolve_slumbot_" if args.model == "slumbot" else "resolve_" if args.resolve
          else "exploiter_" if args.exploiter else "")
   out = args.out or os.path.join(

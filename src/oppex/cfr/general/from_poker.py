@@ -3,7 +3,8 @@
 Every state has the same 1326 infosets per player (the hands), maps are the
 identity on hands, and the terminal matrices are the poker solver's own:
 ``const * MASK`` at a fold, ``stake * EV`` at a showdown or checkdown, the leaf
-tensor at a matrix leaf with ``W = MASK``. The chance constant ``1 / N_DEALS``
+tensor at a matrix leaf with ``W = MASK``, and incidence ``C = MASK`` at every
+decision. The chance constant ``1 / N_DEALS``
 is left out, as in the poker solver, so the two produce identical tables.
 """
 
@@ -40,7 +41,7 @@ def from_poker(tree: PublicTree, ev, leaf_values=None, root_reach=None,
       own, other = np.arange(H) * A + a, np.arange(H)
       children.append((c,) + ((own, other) if nd.player == 0 else (other, own)))
     states.append(PublicState(DECISION, (H, H), acting, (legal, legal), children,
-                              keys=(hands, hands), ref=("D", i)))
+                              keys=(hands, hands), ref=("D", i), C=mask))
 
   for j, t in enumerate(tree.terminals):
     if t.kind == MATRIX_T:

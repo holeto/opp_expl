@@ -289,6 +289,54 @@ def make_deal(env, chunk: int, n_games: int, row_keys: bool = False):
   return deal
 
 
+def make_pair_deal(env, chunk: int, n_games: int, row_keys: bool = False):
+  """The deal of ``chunk`` rows × ``n_games`` with both hands drawn, to be jitted by callers.
+
+  ``deal(key, paths, q, w, board, n_known, our_seat)`` draws the opponent's hand
+  from each row's ``q`` and ours from its ``w`` among the hands that miss
+  theirs and the board, then the unknown board cards, and replays each row's
+  path. Returns the states, the opponent's and our hand indices ``(B,)`` and
+  each game's key ``(B, 2)``. Without ``row_keys`` slot ``i`` of every row
+  shares its uniforms, as in ``make_deal``; with it ``key`` is ``(chunk, 2)``,
+  one per row, and rows are independent. Either way a row's games depend only
+  on its key and the row itself, not on the other rows.
+  """
+  base = make_deal(env, chunk, n_games, row_keys)
+  hands = jnp.asarray(HAND_CARDS)
+  overlap = jnp.asarray((HAND_CARDS[:, :, None, None] == HAND_CARDS[None, None, :, :])
+                        .any((1, 3)))
+  n_b = chunk * n_games
+  row = jnp.repeat(jnp.arange(chunk), n_games)
+  game = jnp.tile(jnp.arange(n_games), chunk)
+
+  def deal(key, paths, q, w, board, n_known, our_seat):
+    # The opponent's hand as in `deal`, with a placeholder for ours.
+    placeholder = jnp.asarray([0, 1], jnp.int32)
+    _, h, keys = base(key, paths, q, placeholder, board, n_known, our_seat)
+    keys = keys if row_keys else keys[game]
+    u = jax.vmap(lambda k: jax.random.uniform(jax.random.fold_in(k, 5)))(keys)
+    pos = jnp.arange(5)
+    on_board = ((pos < n_known)[:, None] * jax.nn.one_hot(board, 52)).sum(0) > 0
+    board_hit = on_board[hands].any(-1)
+    ours = sample_atom(jnp.where(overlap[h] | board_hit[None, :], 0.0, w[row]), u)
+    # The unknown board cards avoiding both real hands, on the deal's uniforms.
+    used = (jax.nn.one_hot(hands[ours], 52).sum(1) + jax.nn.one_hot(hands[h], 52).sum(1)
+            + on_board[None, :])
+    keys_card = jax.vmap(lambda k: jax.random.uniform(jax.random.fold_in(k, 1), (52,)))(keys)
+    order = jnp.argsort(keys_card + 2.0 * (used > 0), -1)
+    drawn = jnp.take_along_axis(order, jnp.clip(pos - n_known, 0, 4)[None, :].repeat(n_b, 0),
+                                -1)
+    full = jnp.where(pos < n_known, board[None, :], drawn).astype(jnp.int32)
+    hole = jnp.where(our_seat == 0, jnp.stack([hands[ours], hands[h]], 1),
+                     jnp.stack([hands[h], hands[ours]], 1))
+    s0 = env.init_state(jax.random.PRNGKey(0))
+    s0 = jax.tree_util.tree_map(lambda x: jnp.broadcast_to(x, (n_b,) + x.shape), s0)
+    s0 = s0._replace(hole_cards=hole, board=full)
+    return replay(env, s0, paths[row]), h, ours, keys
+
+  return deal
+
+
 class LeafRollouts:
   """Jitted rollouts valuing ``chunk`` leaves × ``n_games`` per call."""
 
@@ -424,6 +472,108 @@ class LeafRollouts:
     return out, float(np.mean(trunc)), table
 
 
+class FreeLeafRollouts:
+  """Leaf rollouts for a free opponent, by opponent-hand bucket (``rnr_resolving``).
+
+  Both seats play the blueprint biased by their own continuation, so every
+  (leaf, bucket) row is played for every ``(t_ours, t_opp)`` pair on the same
+  uniforms (common random numbers across leaves, buckets and pairs). Two deals:
+
+  * ``row``: our hand is fixed and the opponent's is drawn from the row's
+    ``q`` (a bucket, uniform over its hands that miss our cards and the board);
+  * ``pair``: the opponent's hand is drawn from ``q`` and ours from ``w``
+    (our fixed rows' reach at the leaf) among the hands that miss theirs.
+  """
+
+  def __init__(self, bp: Blueprint, n_games: int = 16, chunk: int | None = None,
+               factor: float = PLURIBUS_FACTOR) -> None:
+    self.bp, self.n_games, self.factor = bp, n_games, factor
+    # About 4k games per call, as the base-fix rollouts.
+    self.chunk = chunk or max(32, 4096 // n_games)
+    env = bp.env
+    mult = bias_multipliers(env.num_actions, factor)
+    chunk = self.chunk
+    deal = make_deal(env, chunk, n_games)
+    game = jnp.tile(jnp.arange(n_games), chunk)
+
+    def play(s, keys_g, our_seat, t_ours, t_opp):
+      # keys_g: each game's key (B, 2).
+      game_keys = jax.vmap(lambda k: jax.random.fold_in(k, 2))(keys_g)
+      t0 = jnp.where(our_seat == 0, t_ours, t_opp)
+      t1 = jnp.where(our_seat == 0, t_opp, t_ours)
+      s, pay = play_out(bp, s, game_keys, t0, t1, mult)
+      pay = pay * env.starting_stack * jnp.where(our_seat == 0, 1.0, -1.0)
+      return pay.reshape(chunk, n_games).mean(1), (~s.done).mean()
+
+    @jax.jit
+    def row(key, paths, q, ours, board, n_known, our_seat, t_ours, t_opp):
+      s, _, keys = deal(key, paths, q, ours, board, n_known, our_seat)
+      return play(s, keys[game], our_seat, t_ours, t_opp)
+
+    pair_deal = make_pair_deal(env, chunk, n_games)
+    pair_deal_rows = make_pair_deal(env, chunk, n_games, row_keys=True)
+
+    @jax.jit
+    def pair(key, paths, q, w, board, n_known, our_seat, t_ours, t_opp):
+      s, _, _, keys = pair_deal(key, paths, q, w, board, n_known, our_seat)
+      return play(s, keys, our_seat, t_ours, t_opp)
+
+    @jax.jit
+    def pair_rows(keys, paths, q, w, board, n_known, our_seat, t_ours, t_opp):
+      # As `pair`, with one key per row (``values(..., row_seeds=)``).
+      s, _, _, keys_g = pair_deal_rows(keys, paths, q, w, board, n_known, our_seat)
+      return play(s, keys_g, our_seat, t_ours, t_opp)
+
+    self._row, self._pair, self._pair_rows = row, pair, pair_rows
+
+  def values(self, tree, q_rows, our_cards, board, our_seat, seed, t_pairs, w_rows=None,
+             row_seeds=None):
+    """Mean chips to us per (row, continuation pair) and the truncated fraction.
+
+    ``q_rows`` is ``[(leaf position, q (H,))]``. Without ``w_rows`` our hand is
+    ``our_cards`` (the ``row`` deal); with it, ``w_rows`` gives each row's ``w``
+    and our hand is drawn (the ``pair`` deal). ``t_pairs`` lists the
+    ``(t_ours, t_opp)`` pairs. Returns ``(len(q_rows), len(t_pairs))``.
+    ``row_seeds`` (with ``w_rows``) gives every row its own seed, so rows have
+    independent runouts and a row's values depend only on the row and its seed;
+    otherwise every row shares the slots of ``seed`` (common random numbers).
+    """
+    leaves = list(tree.leaves)
+    out = np.zeros((len(q_rows), len(t_pairs)))
+    if not q_rows:
+      return out, 0.0
+    paths = pad_paths([tree.terminals[leaves[i]].path for i, _ in q_rows], 8)
+    q = np.stack([r for _, r in q_rows]).astype(np.float32)
+    w = None if w_rows is None else np.stack(w_rows).astype(np.float32)
+    full = jnp.asarray(_fill_board(our_cards, board))
+    ours = jnp.asarray(our_cards, jnp.int32)
+    key = jax.random.PRNGKey(seed)
+    trunc = []
+    seeds = None if row_seeds is None else np.asarray(row_seeds, np.int64) % 2**31
+    for lo in range(0, len(q_rows), self.chunk):
+      n = min(self.chunk, len(q_rows) - lo)
+      idx = np.r_[np.arange(lo, lo + n), np.full(self.chunk - n, lo)]
+      # The chunk's inputs go to the device once, for every continuation pair.
+      args = (key, jnp.asarray(paths[idx]), jnp.asarray(q[idx]))
+      w_c = None if w is None else jnp.asarray(w[idx])
+      keys = (None if seeds is None
+              else jax.vmap(jax.random.PRNGKey)(jnp.asarray(seeds[idx], jnp.int32)))
+      for k, (ta, tb) in enumerate(t_pairs):
+        if row_seeds is not None:
+          mean, tr = self._pair_rows(keys, *args[1:], w_c, full,
+                                     jnp.int32(len(board)), jnp.int32(our_seat),
+                                     jnp.int32(ta), jnp.int32(tb))
+        elif w is None:
+          mean, tr = self._row(*args, ours, full, jnp.int32(len(board)), jnp.int32(our_seat),
+                               jnp.int32(ta), jnp.int32(tb))
+        else:
+          mean, tr = self._pair(*args, w_c, full, jnp.int32(len(board)),
+                                jnp.int32(our_seat), jnp.int32(ta), jnp.int32(tb))
+        out[lo: lo + n, k] = np.asarray(mean, np.float64)[:n]
+        trunc.append(float(tr))
+    return out, float(np.mean(trunc))
+
+
 def bucketed_leaf_values(tree, r_term, our_cards, our_seat, vb, bucket, pscfr_paths,
                          strict: bool = True):
   """Leaf values from a fixed-opponent PSCFR cache (validation only).
@@ -524,6 +674,8 @@ class Solution(NamedTuple):
   leaf_mass: np.ndarray      # (n_leaves,) Σ_h r_o(l, h)
   # (n_leaves, T, H) per-history leaf values with per-hand rollouts, else None.
   leaf_table: np.ndarray | None = None
+  # The free opponent's part of an RNR solve (rnr_resolving.py), else None.
+  free: dict | None = None
 
 
 class Resolver:
@@ -538,15 +690,25 @@ class Resolver:
                min_mass: float = 1e-4, chunk_leaves: int = 32, seed: int = 0,
                leaf_fn=None, model=None, rollouts=None, games_per_hand: int | None = None,
                hand_chunk: int | None = None, leaf_cache_dir: str | None = None,
-               terminal_fn=None, leaf_mode: str = "rollouts", leaf_payoff_fn=None) -> None:
+               terminal_fn=None, leaf_mode: str = "rollouts", leaf_payoff_fn=None,
+               seed_rule: str = "count") -> None:
     """``leaf_mode="checkdown"`` values every leaf as if both players check or
     call from it to a showdown (a pending bet is called), local best
     response's assumption about the rest of the hand. It is exact and needs no
     rollouts, and a leaf has one continuation. ``leaf_payoff_fn(tree, payoff,
     sign, board, seat)`` replaces those payoffs, e.g. by the real game's chips.
+
+    ``seed_rule`` picks the rollout seed of a solve made in play: ``"count"``
+    hashes (seed, solve count), as base-fix ran; ``"state"`` hashes (seed,
+    seat, our cards, history, board), which makes our play a fixed function of
+    the hand and its public history, so it can be recomputed for any hand we
+    might hold (a local best response against us needs that).
     """
     if leaf_mode not in ("rollouts", "checkdown"):
       raise ValueError(f"unknown leaf_mode {leaf_mode!r}")
+    if seed_rule not in ("count", "state"):
+      raise ValueError(f"unknown seed_rule {seed_rule!r}")
+    self.seed_rule = seed_rule
     self.leaf_mode, self.leaf_payoff_fn = leaf_mode, leaf_payoff_fn
     self.bp, self.ev, self.depth, self.iters = bp, ev, depth, iters
     self.rules = bp.env.rules
@@ -599,6 +761,13 @@ class Resolver:
     """
     return int(np.random.SeedSequence([self.seed, self.n_solves]).generate_state(1)[0] >> 1)
 
+  def state_seed(self, history, board) -> int:
+    """The rollout seed of ``seed_rule="state"``: a hash of (seed, seat, our
+    cards, history, board), the same whenever the solve is the same."""
+    key = repr((self.seat, self.cards, tuple(int(a) for a in history),
+                tuple(int(c) for c in board))).encode()
+    return int(np.random.SeedSequence([self.seed, zlib.crc32(key)]).generate_state(1)[0] >> 1)
+
   def solve(self, history, board, seed: int | None = None,
             depth: int | None | str = "default") -> Solution:
     """The subgame rooted after ``history``, solved for our seat.
@@ -609,6 +778,7 @@ class Resolver:
     not shift; ``depth`` overrides the resolver's.
     """
     t0 = time.time()
+    in_play = seed is None
     history, board = tuple(int(a) for a in history), [int(c) for c in board]
     root = replay_betting(self.rules, history)[-1][0]
     tree = build_subgame(self.rules, root, history,
@@ -634,17 +804,17 @@ class Resolver:
     elif self.hand_rollouts is not None:
       leaf, trunc, table, n_cached = self._per_hand_leaves(tree, r_term, board, z)
     else:
+      if seed is None:
+        seed = self.solve_seed() if self.seed_rule == "count" else self.state_seed(history, board)
       leaf, trunc = self.rollouts.values(
-        tree, r_term, self.cards, board, self.seat,
-        seed=self.solve_seed() if seed is None else seed,
-        min_mass=self.min_mass * z)
+        tree, r_term, self.cards, board, self.seat, seed=seed, min_mass=self.min_mass * z)
     t4 = time.time()
     game = infoset_cfr.InfosetGame(tree, self.seat, term, leaf)
-    sigma, tau = infoset_cfr.solve(game, self.iters)
+    sigma, tau, free = self._solve_game(game, history, board, seed, float(z))
     br, _, _, _ = infoset_cfr.best_response(game)
     value = infoset_cfr.policy_value(game, sigma, tau)
     t5 = time.time()
-    self.n_solves += seed is None
+    self.n_solves += in_play
     mass = r_node.sum(-1) / z
     node_of = {n.path: i for i, n in enumerate(tree.nodes)
                if n.player == self.seat and mass[i] >= self.min_mass}
@@ -655,9 +825,17 @@ class Resolver:
       truncated=trunc, t_build=t1 - t0, t_reach=t2 - t1, t_terminals=t3 - t2,
       t_leaves=t4 - t3, t_cfr=t5 - t4, t_total=t5 - t0,
     )
+    if free is not None:
+      stats.update(free.get("stats", {}))
     index = {n.path: i for i, n in enumerate(tree.nodes)}
     return Solution(game, sigma, tau, float(z), node_of, stats, tuple(board), pi, payoff,
-                    index, r_term[list(tree.leaves)].sum(-1), table)
+                    index, r_term[list(tree.leaves)].sum(-1), table, free)
+
+  def _solve_game(self, game, history, board, seed, z):
+    # The solve proper: (sigma, tau, extra or None). The RNR resolver
+    # (rnr_resolving.py) adds the free opponent here.
+    sigma, tau = infoset_cfr.solve(game, self.iters)
+    return sigma, tau, None
 
   def checkdown_leaves(self, tree, r_term, board, sign=None) -> np.ndarray:
     """``(n_leaves, 1)`` checkdown values of the leaves, contracted against ``r_term``.
@@ -727,9 +905,12 @@ def _view(s, seat):
 class ResolvingAgent(TreeAgent):
   """``TreeAgent`` for ``slumbot/play.py`` whose decisions come from a ``Resolver``."""
 
+  # The resolver class; the RNR agent (slumbot/rnr_agent.py) swaps it.
+  resolver_cls = Resolver
+
   def __init__(self, run_dir, checkpoint, which, ev, **resolver_kw) -> None:
     super().__init__(run_dir, checkpoint, which)
-    self.resolver = Resolver(self, ev, **self._resolver_kw(resolver_kw))
+    self.resolver = self.resolver_cls(self, ev, **self._resolver_kw(resolver_kw))
     self.n_decisions = self.n_resolves = 0
 
   def _resolver_kw(self, kw: dict) -> dict:

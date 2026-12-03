@@ -52,7 +52,6 @@ share the queries of their common prefixes.
 
 from __future__ import annotations
 
-import copy
 from typing import NamedTuple
 
 import numpy as np
@@ -114,7 +113,10 @@ def _intersect(a, b) -> tuple:
 
 
 def _clone(g: RealGame) -> RealGame:
-  g2 = copy.copy(g)
+  # copy.copy without its generic __reduce_ex__ path: the rollouts clone
+  # millions of trackers per solve, and this is several times faster.
+  g2 = RealGame.__new__(RealGame)
+  g2.__dict__.update(g.__dict__)
   g2.committed, g2.street_committed = list(g.committed), list(g.street_committed)
   return g2
 

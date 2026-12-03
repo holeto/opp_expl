@@ -48,7 +48,8 @@ from ...envs.betting import CALL
 from ...envs.hunl_holdem import hand_rank7
 from ...policy import policy_probs, sample_atom
 from ..blueprint import PLURIBUS_FACTOR, bias_multipliers, transform_policy
-from ..resolving import LeafRollouts, make_deal
+from ..resolving import LeafRollouts, _fill_board, make_deal, make_pair_deal
+from ..tree_policy import pad_paths
 from ..tree_policy import where_b
 from . import native
 from .model import SlumbotModel, _clone, _measure, our_token, slumbot_atom
@@ -89,6 +90,18 @@ def _real_payoff(game, folder: int | None, sign: int, seat: int) -> float:
   return float(sign * min(game.committed))
 
 
+def _advance_inplace(game, actions: str, token: str) -> str | None:
+  # As _advance, but applies the token to `game` itself and returns only the
+  # string. RealGame.apply asserts before it changes anything, so a refused
+  # token (None) leaves the game as it was.
+  street = game.street
+  try:
+    game.apply(token[0], int(token[1:]) if token[0] == "b" else None)
+  except AssertionError:
+    return None
+  return actions + token + ("/" if not game.done and game.street != street else "")
+
+
 def _advance(game, actions: str, token: str):
   # Slumbot's string and chip tracker after one token, '/' when the street
   # ends. Returns None if the token is illegal in Slumbot's chips.
@@ -103,6 +116,10 @@ def _advance(game, actions: str, token: str):
 
 class SlumbotRollouts(LeafRollouts):
   """Rollouts valuing ``chunk`` leaves × ``n_games`` per call against Slumbot."""
+
+  # True replays the loop as before the speed-ups (a tracker copy per action,
+  # no cache of Slumbot's answers), for checking that they change nothing.
+  legacy = False
 
   def __init__(self, bp, model: SlumbotModel, n_games: int = 128, chunk: int = 32,
                factor: float = PLURIBUS_FACTOR, real_chips: bool = False) -> None:
@@ -161,7 +178,18 @@ class SlumbotRollouts(LeafRollouts):
       ours_b = jnp.broadcast_to(ours, opp_cards.shape)
       return jnp.sign(rank(ours_b, boards) - rank(opp_cards, boards))
 
+    pair_deal = make_pair_deal(env, chunk, n_games, row_keys=True)
+
+    @jax.jit
+    def start_pair(keys, paths, q, w, board, n_known, our_seat):
+      # As `start`, with our hand drawn from w and one key per row (values_pairs).
+      s, h, ours, keys_g = pair_deal(keys, paths, q, w, board, n_known, our_seat)
+      fold = lambda i: jax.vmap(lambda k: jax.random.fold_in(k, i))(keys_g)
+      uni = lambda i: jax.vmap(lambda k: jax.random.uniform(jax.random.fold_in(k, i)))(keys_g)
+      return s, h, ours, fold(2), uni(3), uni(4)
+
     self._start, self._observe, self._apply = start, observe, apply
+    self._start_pair = start_pair
     self._showdown_sign = showdown_sign
     # When a list, each chunk appends (leaf paths, h, Slumbot's first atom per
     # game or -1), for validation.
@@ -176,7 +204,11 @@ class SlumbotRollouts(LeafRollouts):
     # hand went on; env_ended: env hands that ended before Slumbot's string.
     self.stats = {"games": 0, "slumbot_actions": 0, "refusals": 0, "refused": [], "desync": 0,
                   "dead_leaves": 0, "string_ended": 0, "env_ended": 0,
-                  "raise_clamped": 0, "seconds_slumbot": 0.0, "seconds_total": 0.0}
+                  "raise_clamped": 0, "seconds_slumbot": 0.0, "seconds_total": 0.0,
+                  "slumbot_cached": 0}
+    # Slumbot's answers by query, kept while a chunk is played for every
+    # continuation (values_pairs); None turns the cache off.
+    self._act_cache = None
 
   def resized(self, n_games: int, chunk: int) -> SlumbotRollouts:
     """These rollouts with ``n_games`` per leaf and ``chunk`` leaves per call.
@@ -222,13 +254,82 @@ class SlumbotRollouts(LeafRollouts):
 
   def _chunk(self, key, paths, q, ours, full, n_known, our_seat, t, leaf_paths, board):
     t0 = time.time()
+    s, h, game_keys, u_world, u_type = self._start(key, paths, q, ours, full, n_known, our_seat)
+    ours_g = np.broadcast_to(np.asarray(ours), (len(np.asarray(h)), 2))
+    return self._play(s, h, ours_g, game_keys, u_world, u_type, our_seat, t, leaf_paths, board,
+                      t0)
+
+  def values_pairs(self, tree, rows, board, our_seat, row_seeds, t_list):
+    """Mean chips to us per (row, our continuation), both hands drawn per row.
+
+    ``rows`` is ``[(leaf position, q, w)]``: Slumbot's hand from ``q``, ours
+    from ``w`` among the hands missing it (``make_pair_deal``). For the
+    full-range re-solve's leaves against the model (``rnr_full.py``). Every row
+    has its own seed (``row_seeds``), shared by its continuations, so a row's
+    values depend only on the row. Returns ``(len(rows), len(t_list))`` and the
+    truncated fraction.
+    """
+    leaves = list(tree.leaves)
+    out = np.zeros((len(rows), len(t_list)))
+    if not rows:
+      return out, 0.0
+    leaf_paths = [tree.terminals[leaves[i]].path for i, _, _ in rows]
+    paths = pad_paths(leaf_paths, 8)
+    q = np.stack([r[1] for r in rows]).astype(np.float32)
+    w = np.stack([r[2] for r in rows]).astype(np.float32)
+    full = jnp.asarray(_fill_board([], board))
+    trunc = []
+    for lo in range(0, len(rows), self.chunk):
+      n = min(self.chunk, len(rows) - lo)
+      idx = np.r_[np.arange(lo, lo + n), np.full(self.chunk - n, lo)]
+      seeds = np.asarray(row_seeds, np.int64)[idx] % 2**31
+      keys = jax.vmap(jax.random.PRNGKey)(jnp.asarray(seeds, jnp.int32))
+      # The continuations of a chunk replay the same deals, translation types
+      # and uniforms, so Slumbot's queries repeat until our play diverges.
+      self._act_cache = None if self.legacy else {}
+      for k, tt in enumerate(t_list):
+        t0 = time.time()
+        s, h, ours, gk, uw, ut = self._start_pair(
+          keys, jnp.asarray(paths[idx]), jnp.asarray(q[idx]), jnp.asarray(w[idx]), full,
+          jnp.int32(len(board)), jnp.int32(our_seat))
+        ours_g = HAND_CARDS[np.asarray(ours)]
+        mean, tr = self._play(s, h, ours_g, gk, uw, ut, our_seat, jnp.int32(tt),
+                              [leaf_paths[i] for i in idx], list(board), t0)
+        out[lo: lo + n, k] = mean[:n]
+        trunc.append(tr)
+    self._act_cache = None
+    return out, float(np.mean(trunc))
+
+  def _act(self, seat, strings, boards, hands, u, r):
+    # lib.act_batch through the per-chunk cache: only the queries not seen
+    # before in this chunk go to Slumbot. Slumbot's answer is a function of
+    # the query, so a cached answer is the one it would give.
+    cache = self._act_cache
+    if cache is None:
+      return self.lib.act_batch(seat, strings, boards, hands, u, r)
+    keys = [(strings[j], boards[j].tobytes(), hands[j].tobytes(), float(u[j]), float(r[j]))
+            for j in range(len(strings))]
+    miss = [j for j, k in enumerate(keys) if k not in cache]
+    if miss:
+      res = self.lib.act_batch(seat, [strings[j] for j in miss], boards[miss], hands[miss],
+                               u[miss], r[miss])
+      for i, j in enumerate(miss):
+        cache[keys[j]] = (int(res[0][i]), int(res[1][i]), int(res[2][i]))
+    self.stats["slumbot_cached"] += len(keys) - len(miss)
+    out = np.array([cache[k] for k in keys], np.int32).reshape(len(keys), 3)
+    return out[:, 0], out[:, 1], out[:, 2]
+
+  def _play(self, s, h, ours_g, game_keys, u_world, u_type, our_seat, t, leaf_paths, board, t0):
+    # The rollout loop from dealt states; ours_g (B, 2) is our hand per game.
     seat, opp_seat = int(our_seat), 1 - int(our_seat)
     scale = self.model.scale
-    s, h, game_keys, u_world, u_type = self._start(key, paths, q, ours, full, n_known, our_seat)
     h, u_world, u_type = np.asarray(h), np.asarray(u_world), np.asarray(u_type)
     boards = np.asarray(s.board)
     opp_cards = HAND_CARDS[h]
     strings, games, u, dead = self._worlds(leaf_paths, board, seat, h, u_world, u_type)
+    # The worlds' trackers are the model's, shared between games: one copy per
+    # game here, which the loop then advances in place.
+    games = [None if g is None else _clone(g) for g in games]
     # The world's string at the leaf, so a refusal can show what the rollout added.
     leaf_strings = list(strings)
     payoff = np.zeros(len(h))
@@ -238,7 +339,8 @@ class SlumbotRollouts(LeafRollouts):
     real_pay = np.zeros(len(h))
     sign = None
     if self.real_chips:
-      sign = np.asarray(self._showdown_sign(ours, jnp.asarray(opp_cards), jnp.asarray(boards)))
+      sign = np.asarray(self._showdown_sign(jnp.asarray(ours_g, jnp.int32), jnp.asarray(opp_cards),
+                                            jnp.asarray(boards)))
       # A world can already be over at the leaf: drift inside the subgame.
       for g in np.flatnonzero(~dead):
         if games[g].done:
@@ -259,7 +361,7 @@ class SlumbotRollouts(LeafRollouts):
       theirs = np.flatnonzero(live & (cur == opp_seat))
       if theirs.size:
         t1 = time.time()
-        kind, bet, status = self.lib.act_batch(
+        kind, bet, status = self._act(
           seat, [strings[g] for g in theirs], boards[theirs], opp_cards[theirs], u[theirs],
           u_step[theirs])
         t_slumbot += time.time() - t1
@@ -281,7 +383,7 @@ class SlumbotRollouts(LeafRollouts):
                 "env_committed": [float(c) for c in np.asarray(s.committed)[g]],
                 "real_committed": list(games[g].committed),
                 "board": [int(c) for c in boards[g]], "slumbot_cards": [int(c) for c in opp_cards[g]],
-                "our_cards": [int(c) for c in np.asarray(ours)], "our_seat": seat,
+                "our_cards": [int(c) for c in ours_g[g]], "our_seat": seat,
                 "u": float(u[g]), "continuation": int(t), "game": int(g % self.n_games)})
             atoms[g] = CALL
             tokens[g] = "c" if games[g].call_amount(opp_seat) > 0 else "k"
@@ -302,12 +404,17 @@ class SlumbotRollouts(LeafRollouts):
       payoff += np.asarray(rew, np.float64)
       env_over = np.asarray(s.done)
       for g, tok in tokens.items():
-        nxt = _advance(games[g], strings[g], tok)
+        if self.legacy:
+          nxt = _advance(games[g], strings[g], tok)
+          if nxt is not None:
+            games[g], nxt = nxt
+        else:
+          nxt = _advance_inplace(games[g], strings[g], tok)
         if nxt is None:
           self.stats["desync"] += 1
           broken[g] = True
           continue
-        games[g], strings[g] = nxt
+        strings[g] = nxt
         if self.real_chips and games[g].done:
           folder = int(cur[g]) if tok == "f" else None
           real_pay[g], scored[g] = _real_payoff(games[g], folder, int(sign[g]), seat), True

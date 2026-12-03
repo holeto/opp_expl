@@ -221,8 +221,10 @@ def to_public_game(game: HistoryGame, partition=None, dtype=np.float64) -> Publi
           assert maps[p][jc] in (-1, v), "a child infoset with two parents: not perfect recall"
           maps[p][jc] = v
       children.append((c, maps[0], maps[1]))
+    C = np.zeros(n_inf, dtype)
+    np.add.at(C, (j0, j1), cr[nodes])
     out.append(PublicState(P_DECISION, n_inf, acting, tuple(legal), children, keys=keys,
-                           ref=item))
+                           ref=item, C=C))
 
   # Root reaches: the players' own reaches of the root histories, per infoset.
   root = out[0]

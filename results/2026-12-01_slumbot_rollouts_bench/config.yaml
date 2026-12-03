@@ -1,0 +1,71 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-01_slumbot_rollouts_bench
+question: How many games per second do the full-range RNR re-solve's Slumbot (known-branch) leaf rollouts play on a V100 and on an H200, at the production 16 games per cell, and how does it depend on the games per call?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot (Slumbot's moves from the local C++ library)
+agent:
+  type: full-range RNR re-solver (oppex.policy_gradient.rnr_full.FullRNRResolver via slumbot/rnr_full_agent.py), its known leaf tables only
+  settings:
+    states: the first preflop solve (the root, 439 leaves) and the first postflop solve (flop, history 3-4-1-3, 33 leaves) of hand 0 of seed 2000, played by the cheap agent (p = 0.2, 8 buckets, 8 free / 16 known games, 500 iterations, depth 4, rollout seed 0), the same states as the earlier profile (job 12129522)
+    rollouts: SlumbotRollouts.values_pairs with real chips, 16 games per (leaf, bucket pair, our continuation), 4 continuations replaying the same deals with the per-chunk cache of Slumbot's answers; rows only for cells with Slumbot reach
+    measured: rnr_full._leaf_tables' known-leaf time with the free rollouts stubbed out (--bench), two repeats per rows-per-call setting, compilation for each chunk shape done before the timing
+    not_included: free-branch rollouts (timed by bench_free_rollouts.py in 2026-11-30_rnr_full_timing), alt, CFR
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: scripts/policy_gradient/profile_slumbot_rollouts.py (new; --bench and --repeats added for this run), src/oppex/policy_gradient/rnr_full.py, src/oppex/policy_gradient/slumbot/rnr_full_agent.py (new); src/oppex/policy_gradient/slumbot/rollouts.py, src/oppex/policy_gradient/slumbot/model.py, src/oppex/policy_gradient/slumbot/agent.py, src/oppex/policy_gradient/slumbot/play.py, src/oppex/policy_gradient/resolving.py (modified)
+  how_known: md5 of the cluster sources (the files above and slumbot/native.py) equals the local files on 2026-12-01 after the runs; the cluster files were last modified at 13:54 on 2026-12-01, before both jobs started; git status in the local tree
+jobs:
+- id: 12129663
+  name: bench_slumbot_rollouts_gpu
+  start: 2026-12-01T14:02:15
+  end: 2026-12-01T14:08:00
+  tasks: 1
+  state: COMPLETED
+  partition: gpufast (n21, Tesla V100-SXM2-32GB)
+  time_limit: 02:00:00
+  cpus_per_task: 4
+  mem: 24G
+  gpus: 1
+  elapsed_per_task: 00:05:45
+- id: 12129664
+  name: bench_slumbot_rollouts_h200
+  start: 2026-12-01T14:07:21
+  end: 2026-12-01T14:10:21
+  tasks: 1
+  state: COMPLETED
+  partition: h200fast (h03, NVIDIA H200 NVL)
+  time_limit: 02:00:00
+  cpus_per_task: 8
+  mem: 32G
+  gpus: 1
+  elapsed_per_task: 00:03:00
+variants:
+- name: bench_slumbot_rollouts_{gpu,h200}
+  command: profile_slumbot_rollouts.py checkpoints/qmmd_hunl_560k --seed 2000 --games 16 --chunks 64 256 1024 4096 --bench --repeats 2 --cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/games/f8k16s0
+  seeds: [2000]
+  hands_per_seed: 1 (played until the first preflop and postflop solve)
+  resolved_args:
+    bench: true
+    cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/games/f8k16s0
+    chunks: [64, 256, 1024, 4096]
+    games: 16
+    max_hands: 8
+    out: profile_slumbot (unused with --bench)
+    repeats: 2
+    run_dir: checkpoints/qmmd_hunl_560k
+    seed: 2000
+runtime:
+  total_wall: 2026-12-01T14:02:15 to 14:10:21 (8 min 6 s; the jobs overlapped)
+  per_job: V100 5 min 45 s, H200 3 min 0 s
+  compute: 0.10 V100 GPU-hours (4 CPUs), 0.05 H200 GPU-hours (8 CPUs)
+  how_known: sacct; throughput from the script's output
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-01_slumbot_rollouts_bench/pool.py); its output is pool_output.txt
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/bench_slumbot_gpu/bench.log
+  - checkpoints/qmmd_hunl_560k/local/bench_slumbot_h200/bench.log
+  - <cluster job logs>/bench_slumbot_rollouts_{gpu_12129663,h200_12129664}.out
+  local: []

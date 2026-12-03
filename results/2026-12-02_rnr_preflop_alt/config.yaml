@@ -1,0 +1,65 @@
+# Configuration of one experiment. command: the CLI call ({seed} is the seed where one exists);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory.
+experiment: 2026-12-02_rnr_preflop_alt
+question: In the depth-limited RNR walk of the 10 BB preflop limp game, how do the gadget's alternative values compare when they are the free opponent's CBVs against the parent (cbv), its iteration-averaged leaf cfvs (avg), the value of the parent's average profile below the cut (prof), or prof with the CBV for the opponent hands whose free parent reach at the cut is below 0.01 (mix)? How far do avg and prof lie from the CBV, what does that cost in the bound, and how does it change with the parent's convergence?
+checkpoint: null
+opponent: two models, as in 2026-11-26_rnr_preflop_{perturbed,chump}; perturbed = the sequence-form LP Nash with half of its folds facing an all-in moved to call (--perturb 0.5); chump = always call (limp as SB, check after a limp as BB, call every shove)
+reference:
+  source: full-game RNR at the same p (ground truth, computed in the run); sequence-form LP of the game (oppex.cfr.seqform, highs-ipm) for exploitability; 2026-11-26_rnr_preflop_perturbed for the B+cbv and B+avg rows at a 300-iteration parent
+agent:
+  type: depth-limited restricted Nash response (RNR) with safe re-solving on the public tree, general PSCFR (oppex.cfr.general.rnr.rnr_walk)
+  settings:
+    game: preflop HUNL, 10 BB stacks, the limp tree of rnr_preflop.py (build_preflop_tree(make_rules(20, 1, 2, 2, 0), allow_limp=True)); stake*EV showdowns with the cached Monte Carlo preflop equity matrix (200,000 boards); PublicGame by from_poker in float64
+    root_solve: cut after the SB's first action (limp, shove) with exact normal-form leaves; 30, 100 or 300 iterations (memoised across alternative values)
+    parent: root-solve average plus the behaviour its leaf mixtures induce below the cuts, for us and for the free opponent
+    resolves: limp and shove subgames where the exploiter acts, variant B gadget (known roots p*pi_i*pi_fix, unknown roots (1-p)*pi_i), 1000 iterations
+    alt_values:
+      cbv: opponent_cbv, the free opponent's per-unit best-response value against the parent
+      avg: pscfr.average_leaf_cfv of the root solve (DCFR-weighted iteration average of the leaf cfv over the opponent mass), unknown half
+      prof: opponent_profile_value, the free opponent's per-unit value with both players at the parent's average behaviour below the cut
+      mix: prof, with cbv for the opponent hands whose free-opponent parent reach at the cut is below 0.01 (rnr_walk rare=0.01)
+    diagnostics: per re-solved subgame with a free branch, max over hands with positive mass of (avg - cbv) and (prof - cbv) in BB per unit of our parent mass m(j); cost terms (1 - p) * sum_j m(j) * (cbv(j) - alt(j)) in BB per hand (m = our parent mass against opponent hand j, the unknown-branch weight of variant B), prof's part from hands with parent reach < 0.01, and avg's excess (1 - p) * sum_j m(j) * max(avg(j) - cbv(j), 0)
+    seats: the exploiter in each seat separately, the model in the other
+    ground_truth: full-game RNR, 1000 PSCFR iterations
+    metrics: BB per hand, per seat and mean over seats; value against the model; worst case; exploitability of our strategy alone; F = p*vs_model + (1-p)*worst; F - F_parent; F_full - F
+    solver: alternating DCFR (1.5, 0, 2), float64 (jax_enable_x64)
+    check: prof <= cbv for every opponent hand (asserted, relative tolerance 1e-9)
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: src/oppex/cfr/general/rnr.py (opponent_profile_value, alt_kind prof and mix, log["alts"], root-solve memo keyed by (seat, p, root iterations) only), scripts/rnr_preflop_alt.py (new for this run); scripts/rnr_preflop.py and the rest of the working tree as in git status
+  how_known: git rev-parse HEAD and md5 of src/oppex/cfr/general/rnr.py, scripts/rnr_preflop_alt.py and scripts/rnr_preflop.py recorded at the start of the run, identical after it; no edits during the run
+jobs:
+- id: null
+  name: local run, 6 processes in parallel (one per model and p)
+  start: 2026-12-02T10:00:50+01:00
+  end: 2026-12-02T10:42:48+01:00
+  tasks: 6 (all exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; numpy and JAX on CPU; 2 BLAS threads per process)
+runtime:
+  wall_time: 41 min 58 s (first start to last end)
+  per_process: logs finished between 10:32 (p = 0) and 10:42
+  per_part: full-game RNR (both seats) 116-254 s; one walk (both seats, one parent budget and alternative value) 67-290 s, the first walk of each parent budget including its root solve
+  hardware: local laptop CPU, 6 processes sharing it, so the times are upper bounds
+  how_known: shell timestamps at start and end, log file modification times, per-row times printed by the script
+variants:
+- name: rnr_preflop_alt_{perturbed,chump}_p{0,0.1,0.5}
+  command: uv run python scripts/rnr_preflop_alt.py --model {perturbed,chump} --p {0,0.1,0.5}
+  seeds: none (deterministic)
+  resolved_args:
+    model: perturbed | chump
+    perturb: 0.5
+    bb: 10.0
+    boards: 200000
+    p: [0.0] | [0.1] | [0.5]
+    root_iters: [30, 100, 300]
+    iters: 1000
+    truth_iters: 1000
+    alts: [cbv, avg, prof, mix]
+    prof_tol: 1.0e-09
+pooling: pool.py, run from the project root (uv run python results/2026-12-02_rnr_preflop_alt/pool.py); its output is pool_output.txt
+raw_data:
+  local:
+  - results/2026-12-02_rnr_preflop_alt/logs/{perturbed,chump}_p{0,0.1,0.5}.log

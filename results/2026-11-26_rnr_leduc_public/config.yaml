@@ -1,0 +1,71 @@
+# Configuration of one experiment. command: the CLI call ({seed} is the seed where one exists);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory.
+experiment: 2026-11-26_rnr_leduc_public
+question: Does the native public-tree RNR (oppex.cfr.general.rnr, needed for poker) reproduce the history-game RNR (oppex.tree.rnr) on Leduc, for the full-game RNR and for the depth-limited walk with RNR gadget re-solves, against the chump and the perturbed model?
+checkpoint: null
+opponent: chump (always call; check when nobody has bet) and perturbed (the reference LP Nash with, in round 2 at every infoset facing a bet, half of the fold probability moved to call, --perturb 0.5), one run each
+reference:
+  source: the history-game RNR of scripts/rnr_leduc.py (results/2026-11-26_rnr_leduc_chump, results/2026-11-26_rnr_leduc_perturbed), recomputed in the same run on the same settings; src/oppex/envs/leduc_nash.pkl for exploitability and the perturbed model
+agent:
+  type: restricted Nash response (RNR), full-game and depth-limited with safe re-solving, general PSCFR; two constructions of the same game compared
+  settings:
+    game: Leduc Hold'em (oppex.envs.leduc_holdem), 24 rank deals at the root; public tree by infoset closure (to_public_game), 176 public states, 15 round-2 cuts
+    history: oppex.tree.rnr (chance root over (branch, deal), known opponent keys ("known", key), rnr_gadget with weights p*c*pi_i*pi_fix and (1-p)*c*pi_i, one normalisation)
+    native: oppex.cfr.general.rnr on the public tree (the opponent's infoset axis doubled, known copy first; branch weights in the opponent's root reach; keys (KNOWN, ref, key); gadget with a gate state, no normalisation); depth-limited root by oppex.cfr.general.depth_limit.cut with exact normal-form leaves
+    short_budget: root 10, re-solves 10, full-game RNR 10 iterations; compares strategies per infoset (max absolute difference over infosets and actions)
+    amplification_control: where the short-budget strategy gap exceeds --short-tol, the native walk is rerun with p*(1 + 1e-14); the gap passes if that rerun moves the native strategy at least a tenth as far
+    full_budget: root 1000, re-solves 3000, full-game RNR 3000 iterations; compares value vs model, exploitability of our strategy alone and F per seat
+    variants: B+cbv at every p; B+avg and A+cbv at p = 0.1 and 0.5
+    seats: the exploiter in each seat separately, the model in the other
+    solver: alternating DCFR (1.5, 0, 2), float64
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: AGENTS.md, src/oppex/cfr/general/from_poker.py, src/oppex/cfr/general/public_game.py, src/oppex/tree/public.py (modified, incidence C); src/oppex/cfr/general/depth_limit.py, src/oppex/cfr/general/rnr.py, scripts/rnr_leduc_public.py, scripts/rnr_preflop.py (new)
+  how_known: git rev-parse HEAD and git status --short in the working tree at the start of the run; no edits during the run
+jobs:
+- id: null
+  name: local run, chump
+  start: 2026-11-26T15:34:32+01:00
+  end: 2026-11-26T16:39:32+01:00
+  tasks: 1 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; JAX on CPU)
+- id: null
+  name: local run, perturbed
+  start: 2026-11-26T16:39:32+01:00
+  end: 2026-11-26T17:30:22+01:00
+  tasks: 1 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; JAX on CPU)
+runtime:
+  wall_time: 65 min 0 s (chump) + 50 min 50 s (perturbed), run one after the other
+  per_part: in the logs, column time h/n (seconds of the history and the native solve per p and variant, both seats)
+  hardware: local laptop CPU, numpy and JAX on CPU; shared the CPU with the concurrent preflop runs (2026-11-26_rnr_preflop_chump, _perturbed) until 17:17:06
+  how_known: start/end timestamps written to the logs by the shell, per-row times printed by the script
+variants:
+- name: chump
+  command: uv run python scripts/rnr_leduc_public.py --model chump
+  seeds: none (deterministic; check 1 draws random strategies from a fixed seed)
+  resolved_args: &args
+    model: chump
+    perturb: 0.5
+    p: [0.0, 1.0, 0.1, 0.5]
+    short_iters: 10
+    short_tol: 1.0e-09
+    root_iters: 1000
+    iters: 3000
+    truth_iters: 3000
+    no_full: false
+- name: perturbed
+  command: uv run python scripts/rnr_leduc_public.py --model perturbed
+  seeds: none (deterministic)
+  resolved_args:
+    <<: *args
+    model: perturbed
+pooling: none; summary.md copies the numbers printed in the logs
+raw_data:
+  local:
+  - results/2026-11-26_rnr_leduc_public/run_chump.log
+  - results/2026-11-26_rnr_leduc_public/run_perturbed.log

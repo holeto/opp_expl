@@ -1,0 +1,89 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-03_rnr_padded_cfr_h200
+question: How much time per solve and per hand does full-range (safe) RNR re-solving against LocalSlumbot take on an H200 after making the CFR solve and the CBV compile once per padded tree size, compared with the same run before (2026-12-02_rnr_full_alt_bench, variant cbv), and how often do they compile?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving (oppex.policy_gradient.rnr_full.FullRNRResolver, oppex.cfr.rnr_range_cfr on oppex.cfr.padded)
+  settings:
+    objective: p = 0.2, alt = CBV against our range at the blueprint, all as in 2026-12-02_rnr_full_alt_bench variant cbv
+    padding: two sizes (notes/tree_padding.md), one compiled loop for all 500 iterations
+    gate: TERMINATE illegal where the opponent has no alternative value; before, half of the opponent's range went there in the first iteration of those solves
+    solver: simultaneous DCFR (1.5, 0, 2), 500 iterations, float32 JAX
+    caches: a fresh cache directory (preflop solves and leaf tables)
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: src/oppex/cfr/padded.py (new), src/oppex/cfr/rnr_range_cfr.py (rewritten on it), src/oppex/policy_gradient/rnr_full.py (CBV through rnr_range_cfr.opponent_values); plus the uncommitted files listed in 2026-12-02_rnr_full_alt_bench
+  how_known: md5 of those three files on the cluster equal to the local files before the submission and after the job (2026-12-03); git status in the local tree
+jobs:
+- id: 12143261
+  name: rnr_full_alt_h200 (ALT=cbv SUFFIX=_padded)
+  submit: 2026-12-03T10:41:39
+  start: 2026-12-03T10:43:39
+  end: 2026-12-03T10:55:41
+  tasks: 1
+  state: COMPLETED
+  partition: h200fast (h02, NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 8
+  mem: 32G
+  gpus: 1
+  peak_rss: 6.4 GiB (sacct MaxRSS of the batch step)
+variants:
+- name: h200_altcbv_padded_n100
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 100 --seed 2000 --full-rnr-p 0.2 --full-games-per-call 4096 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_altcbv_padded_n100 --out checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_altcbv_padded_n100.jsonl (with JAX_LOG_COMPILES=1)
+  seeds: [2000]
+  hands_per_seed: 100 (50 duplicate pairs)
+  total_hands: 100
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_altcbv_padded_n100
+    full_free_games: 8
+    full_games_per_call: 4096
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 100
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_altcbv_padded_n100.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: 2000
+    seed_rule: null (unused)
+    trace_refusals: false
+runtime:
+  wall_time: 12 min 2 s (20 min 6 s before); queue wait 2 min
+  compute: 0.20 H200 GPU-hours
+  per_hand: summed solve time 7.1 s per hand (11.9 s before)
+  hardware: one NVIDIA H200 NVL, 8 CPUs, 32G (h02), the node of the earlier cbv run
+  how_known: sacct; per-solve timings recorded by the resolver in each hand's record
+evaluation: timing and compile counts only; 100 hands cannot measure winnings
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-03_rnr_padded_cfr_h200/pool.py); its output is pool_output.txt. It also reads the earlier run's h200_altcbv_n100.jsonl.
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_altcbv_padded_n100.jsonl
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_altcbv_padded_n100.compiles.log
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_altcbv_padded_n100/
+  - <cluster job logs>/rnr_full_alt_h200_12143261.out
+  local: []

@@ -1,0 +1,104 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-02_rnr_full_alt_bench
+question: In full-range (safe) RNR re-solving against LocalSlumbot on an H200, how much time does the gadget's alternative value cost per solve and per hand when it is the CBV against our range at the blueprint (cbv, as in 2026-11-30_rnr_full_timing) versus the previous solve's average-profile value per card with the free opponent's iteration-only average continuation (prof_cf, notes/subgame_cfv_options.md), and how far apart are the two values?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving (oppex.policy_gradient.rnr_full.FullRNRResolver, slumbot/rnr_full_agent.py, oppex.cfr.rnr_range_cfr)
+  settings:
+    objective: p = 0.2 times the game against Slumbot's exact model plus 0.8 times the Resolve gadget against a free opponent (variant B), as in 2026-11-30_rnr_full_timing
+    alt_cbv: the free opponent's per-unit best response against our range playing the blueprint (continuation 0 at leaves) in the new subgame (exploit.best_response, per hand); no gadget while the opponent has not acted
+    alt_prof_cf: at a root below a leaf of the previous solve, our average leaf continuation there against the free opponent's iteration-only average continuation (rnr_range_cfr leaf_cf_sum, DCFR averaging weights without its own reach), reweighted per opponent hand by the biased blueprint's probabilities of its actions since the leaf; values per (continuation pair, bucket pair) from one free-rollout batch at the root on the real board (8 games per cell, 8x8 bucket pairs x 16 continuation pairs = 8192 games), contracted with our range and card removal; falls back to alt_cbv where there is no previous solve (our first solve of the hand); prof_cf solves have their own preflop cache entries
+    subgame: depth 4, matrix leaves at the depth limit and at street closes; continuations = blueprint and its fold/call/raise biases (factor 5)
+    leaves: bucket-pair tables, 8 buckets; free leaves 8 games per (leaf, bucket pair, continuation pair); known leaves 16 games per (leaf, bucket pair, continuation); 4096 games per rollout call
+    solver: simultaneous DCFR (1.5, 0, 2), 500 iterations, float32 JAX
+    caches: a fresh cache directory per run (preflop solves and leaf tables)
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: src/oppex/cfr/rnr_range_cfr.py (leaf_cf_sum, RangeSolution.tau_cf), src/oppex/policy_gradient/rnr_full.py (alt_kind, _prof_cf, tau_cf saved, alt_used / alt_mean / t_alt_rollouts / t_alt_contract stats, prof_cf cache prefix), src/oppex/policy_gradient/slumbot/rnr_full_agent.py and src/oppex/policy_gradient/slumbot/play.py (--full-alt); plus the uncommitted full-range RNR code listed in 2026-11-30_rnr_full_timing
+  how_known: md5 of the four changed files on the cluster equal to the local files right before submission (2026-12-02); no edits until the jobs ended; git status in the local tree
+jobs:
+- id: 12140398
+  name: rnr_full_alt_h200 (ALT=cbv)
+  submit: 2026-12-02T20:09:51
+  start: 2026-12-02T20:10:17
+  end: 2026-12-02T20:30:23
+  tasks: 1
+  state: COMPLETED
+  partition: h200fast (h02, NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 8
+  mem: 32G
+  gpus: 1
+  peak_rss: 8.56 GB (sacct MaxRSS of the batch step)
+- id: 12140399
+  name: rnr_full_alt_h200 (ALT=prof_cf)
+  submit: 2026-12-02T20:09:51
+  start: 2026-12-02T20:10:44
+  end: 2026-12-02T20:29:15
+  tasks: 1
+  state: COMPLETED
+  partition: h200fast (h01, NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 8
+  mem: 32G
+  gpus: 1
+  peak_rss: 8.09 GB (sacct MaxRSS of the batch step)
+variants:
+- name: h200_alt{cbv,prof_cf}_n100
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 100 --seed 2000 --full-rnr-p 0.2 --full-games-per-call 4096 --full-alt {cbv,prof_cf} --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_alt{cbv,prof_cf}_n100 --out checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_alt{cbv,prof_cf}_n100.jsonl
+  seeds: [2000]
+  hands_per_seed: 100 (50 duplicate pairs)
+  total_hands: 100 per run (200)
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv | prof_cf
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_alt{cbv,prof_cf}_n100
+    full_free_games: 8
+    full_games_per_call: 4096
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 100
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_alt{cbv,prof_cf}_n100.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: 2000
+    seed_rule: null (unused)
+    trace_refusals: false
+runtime:
+  wall_time: 20 min 32 s from the first start to the last end (both jobs in parallel); 20 min 6 s (cbv) and 18 min 31 s (prof_cf) per job; queue waits 26 s and 53 s
+  compute: 0.65 H200 GPU-hours (2 jobs x 1 GPU)
+  per_hand: summed solve time 11.9 s (cbv) and 11.0 s (prof_cf) per hand; hands 50-99 8.4 s and 9.4 s
+  per_solve: see summary.md (t_alt, t_cfr, t_total per fresh postflop solve, by street and by stretch of the run)
+  hardware: one NVIDIA H200 NVL, 8 CPUs, 32G per job (h02, h01)
+  how_known: sacct; per-solve timings recorded by the resolver in each hand's record; the play script's progress lines
+evaluation: timing and alt values only; 100 hands cannot measure winnings
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-02_rnr_full_alt_bench/pool.py); its output is pool_output.txt. It also reads checkpoints/qmmd_hunl_560k/local/rnr_full_timing/h200_cacheon_g4096.jsonl of 2026-11-30_rnr_full_timing.
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_alt/h200_alt{cbv,prof_cf}_n100.jsonl
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/alt_h200_alt{cbv,prof_cf}_n100/
+  - <cluster job logs>/rnr_full_alt_h200_{12140398,12140399}.out
+  local: []

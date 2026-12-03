@@ -1,0 +1,61 @@
+######## mean seconds per fresh solve
+old
+                       all n 121 setup   0.06 known_reach   0.73 free_leaves   1.29 known_leaves   3.43 alt   1.33 cfr   3.01 total   9.87
+                   preflop n   2 setup   0.12 known_reach   0.23 free_leaves   5.44 known_leaves  20.17 alt   2.53 cfr   6.69 total  35.26
+                      flop n  60 setup   0.06 known_reach   0.75 free_leaves   1.70 known_leaves   4.78 alt   0.62 cfr   2.45 total  10.39
+                      turn n  42 setup   0.05 known_reach   0.74 free_leaves   0.94 known_leaves   2.02 alt   1.84 cfr   3.24 total   8.83
+                     river n  17 setup   0.05 known_reach   0.71 free_leaves   0.26 known_leaves   0.16 alt   2.45 cfr   3.98 total   7.63
+       postflop, hands 0-9 n  14 setup   0.14 known_reach   0.71 free_leaves   1.16 known_leaves   3.09 alt   4.36 cfr   4.60 total  14.08
+     postflop, hands 10-49 n  55 setup   0.04 known_reach   0.70 free_leaves   1.05 known_leaves   3.13 alt   1.30 cfr   2.94 total   9.18
+     postflop, hands 50-99 n  50 setup   0.05 known_reach   0.80 free_leaves   1.43 known_leaves   3.19 alt   0.47 cfr   2.49 total   8.44
+padded
+                       all n 120 setup   0.07 known_reach   0.75 free_leaves   1.32 known_leaves   3.31 alt   0.09 cfr   0.38 total   5.94
+                   preflop n   2 setup   0.15 known_reach   0.29 free_leaves   5.43 known_leaves  20.11 alt   1.25 cfr   3.51 total  30.82
+                      flop n  58 setup   0.08 known_reach   0.77 free_leaves   1.75 known_leaves   4.71 alt   0.11 cfr   0.39 total   7.84
+                      turn n  41 setup   0.06 known_reach   0.76 free_leaves   0.99 known_leaves   1.98 alt   0.03 cfr   0.27 total   4.11
+                     river n  19 setup   0.06 known_reach   0.71 free_leaves   0.26 known_leaves   0.15 alt   0.06 cfr   0.24 total   1.50
+       postflop, hands 0-9 n  13 setup   0.14 known_reach   0.79 free_leaves   1.12 known_leaves   3.21 alt   0.48 cfr   0.59 total   6.37
+     postflop, hands 10-49 n  55 setup   0.06 known_reach   0.67 free_leaves   1.04 known_leaves   2.81 alt   0.03 cfr   0.27 total   4.90
+     postflop, hands 50-99 n  50 setup   0.06 known_reach   0.84 free_leaves   1.51 known_leaves   3.22 alt   0.02 cfr   0.31 total   5.99
+
+######## median / max seconds per fresh postflop solve
+     old t_alt hands 0-9: median 4.80 max 11.77
+     old t_alt hands 10-99: median 0.05 max 6.87
+     old t_cfr hands 0-9: median 5.36 max 7.44
+     old t_cfr hands 10-99: median 2.06 max 7.57
+  padded t_alt hands 0-9: median 0.05 max 5.25
+  padded t_alt hands 10-99: median 0.02 max 0.08
+  padded t_cfr hands 0-9: median 0.35 max 4.36
+  padded t_cfr hands 10-99: median 0.36 max 0.39
+
+######## summed solve time per hand (s)
+     old: 11.95, hands 50-99 8.44; by part: setup 0.07, known_reach 0.89, free_leaves 1.57, known_leaves 4.15, alt 1.61, cfr 3.64
+  padded: 7.14, hands 50-99 5.99; by part: setup 0.08, known_reach 0.90, free_leaves 1.58, known_leaves 3.98, alt 0.11, cfr 0.45
+
+######## same hand, history and street in both runs
+  t_alt: n 110, old 1.19, padded 0.10
+  t_cfr: n 110, old 2.93, padded 0.39
+  t_total: n 110, old 9.77, padded 6.33
+  alt_mean difference, postflop, chips per unit: n 108, mean |d| 0.2347, max 3.6397
+  hands with identical actions: 84 of 100; first difference at hand 2
+
+######## CFR and CBV time by tree size (padded run, after hand 0)
+  <= 85 nodes: n 51, cfr median 0.19 max 0.21; alt median 0.03 max 0.57
+  > 85 nodes: n 67, cfr median 0.37 max 0.39; alt median 0.02 max 2.44
+
+######## compiles in the padded run
+  183 compiles, 30.9 s
+  _solve: 2 compiles, 10.2 s
+  pair_rows: 2 compiles, 5.8 s
+  _opponent_values: 2 compiles, 4.2 s
+  probs: 2 compiles, 3.6 s
+  start_pair: 2 compiles, 1.8 s
+  stage: 92 compiles, 1.3 s
+  _pair_sign_sums: 3 compiles, 0.8 s
+  observe: 1 compiles, 0.6 s
+  convert_element_type: 39 compiles, 0.6 s
+  apply: 1 compiles, 0.5 s
+  showdown_sign: 1 compiles, 0.4 s
+  hand_rank7: 1 compiles, 0.2 s
+  old: winnings mean -116 chips per hand
+  padded: winnings mean -60 chips per hand

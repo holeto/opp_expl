@@ -1,0 +1,10 @@
+N=1: wall 7.1 min, 24 hands, 202 hands per GPU-hour (failed=0); per process: solves 17.6 s/hand, postflop 17.6 s/hand -> 17.6 s/hand per GPU; 0 fresh preflop solves; GPU utilisation mean 10% over 86 samples, peak memory 1717 MiB
+N=2: wall 7.3 min, 48 hands, 394 hands per GPU-hour (failed=0); per process: solves 17.9 s/hand, postflop 17.9 s/hand -> 9.0 s/hand per GPU; 0 fresh preflop solves; GPU utilisation mean 25% over 88 samples, peak memory 3413 MiB
+N=4: wall 9.4 min, 96 hands, 612 hands per GPU-hour (failed=0); per process: solves 20.8 s/hand, postflop 20.8 s/hand -> 5.2 s/hand per GPU; 0 fresh preflop solves; GPU utilisation mean 41% over 113 samples, peak memory 6803 MiB
+1 3000 17.6 s/hand st3: n=18 mean=12.4 st4: n=14 mean=9.5 st5: n=9 mean=7.3 cfr 2.8 known 3.1 free 1.4 alt 2.1
+2 3000 17.8 s/hand st3: n=18 mean=12.3 st4: n=14 mean=10.2 st5: n=8 mean=7.7 cfr 3.0 known 2.8 free 1.6 alt 2.3
+2 3001 18.0 s/hand st3: n=21 mean=13.4 st4: n=9 mean=10.3 st5: n=8 mean=7.3 cfr 3.0 known 3.8 free 1.5 alt 2.3
+4 3000 23.2 s/hand st3: n=18 mean=15.2 st4: n=15 mean=12.1 st5: n=11 mean=9.3 cfr 3.4 known 2.9 free 2.4 alt 2.9
+4 3001 21.8 s/hand st3: n=21 mean=15.9 st4: n=9 mean=13.0 st5: n=8 mean=9.1 cfr 3.6 known 4.1 free 2.1 alt 2.9
+4 3002 21.1 s/hand st3: n=17 mean=17.5 st4: n=11 mean=13.5 st5: n=6 mean=10.2 cfr 3.8 known 4.0 free 2.8 alt 3.2
+4 3003 17.0 s/hand st3: n=13 mean=20.3 st4: n=8 mean=14.0 st5: n=3 mean=10.6 cfr 4.1 known 5.2 free 3.0 alt 3.5

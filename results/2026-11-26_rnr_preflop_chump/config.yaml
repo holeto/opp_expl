@@ -1,0 +1,63 @@
+# Configuration of one experiment. command: the CLI call ({seed} is the seed where one exists);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory.
+experiment: 2026-11-26_rnr_preflop_chump
+question: Does depth-limited RNR on the public tree (root RNR solve cut after the SB's first action with exact normal-form leaves, then RNR gadget re-solves of the limp and shove subgames) reproduce the full-game RNR trade-off against the chump model in the 10 BB preflop limp game with stake*EV showdowns, and does re-solving keep the RNR objective of its parent?
+checkpoint: null
+opponent: always call: the SB limps, the BB checks after a limp, every all-in is called
+reference:
+  source: full-game RNR at the same p (ground truth, computed in the run); exact best response to the model (p = 1); sequence-form LP of the game (oppex.cfr.seqform, highs-ipm), game value -0.025627 BB to the SB, used for exploitability and for the model
+agent:
+  type: depth-limited restricted Nash response (RNR) with safe re-solving on the public tree, general PSCFR
+  settings:
+    game: preflop HUNL, 10 BB stacks (20 chips, blinds 1/2), build_preflop_tree(make_rules(20, 1, 2, 2, 0), allow_limp=True); SB folds, limps or shoves; after a limp the BB checks (a checkdown valued as a showdown) or shoves; an all-in is called or folded; showdowns pay stake*EV with the cached Monte Carlo preflop equity matrix (200,000 boards); written as a PublicGame by from_poker in float64
+    rnr_game: oppex.cfr.general.rnr.rnr_game; the opponent's infoset axis doubled (known copy first, rows frozen at the model through pscfr.fix_rows), branch weights p and 1-p in the opponent's root reach
+    root_solve: cut at the two children of the root (limp, shove) by oppex.cfr.general.depth_limit.cut, exact normal-form leaves (each leaf's pure strategies are one decision's actions); known-copy leaves value each of our continuations against the model (one opponent column); 300 iterations
+    parent: root-solve average plus the behaviour its leaf mixtures induce below the cuts
+    resolves: the limp and shove subgames with positive weight in either branch where the exploiter acts, to the end of the hand, in rnr_gadget; 1000 iterations
+    gadget_weights: known roots p*pi_i*pi_fix; unknown roots (1-p)*pi_i (variant B) or that times the parent's free-opponent reach (variant A); no normalisation (only rescales our rows by positive per-infoset constants)
+    alt_values: CBV of the free opponent against the parent (opponent_cbv), or its averaged leaf cfv from the root solve (avg)
+    variants: B+cbv (main) at every p; B+avg and A+cbv at p = 0.1 and 0.5
+    seats: the exploiter in each seat separately, the model in the other
+    ground_truth: full-game RNR (rnr_game on the full public tree, no depth limit), 1000 PSCFR iterations
+    metrics: BB per hand, per seat and mean over seats; value against the model; worst-case value (exact best response); exploitability of our strategy alone = seat LP value - worst case; RNR objective F = p*vs_model + (1-p)*worst
+    solver: alternating DCFR (1.5, 0, 2), float64 (jax_enable_x64)
+    derivation: notes/rnr_resolve_derivation.md
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: AGENTS.md, src/oppex/cfr/general/from_poker.py, src/oppex/cfr/general/public_game.py, src/oppex/tree/public.py (modified, incidence C); src/oppex/cfr/general/depth_limit.py, src/oppex/cfr/general/rnr.py, scripts/rnr_preflop.py, scripts/rnr_leduc_public.py (new)
+  how_known: git rev-parse HEAD and git status --short in the working tree at the start of the run; no edits during the run
+jobs:
+- id: null
+  name: local run
+  start: 2026-11-26T15:34:32+01:00
+  end: 2026-11-26T16:26:25+01:00
+  tasks: 1 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; JAX on CPU)
+runtime:
+  wall_time: 51 min 53 s
+  per_part: in run.log, column time (seconds per p and variant, both seats; full-game RNR and walks separately)
+  hardware: local laptop CPU, numpy and JAX on CPU; shared the CPU with the concurrent run 2026-11-26_rnr_leduc_public for the whole run
+  how_known: start/end timestamps written to the log by the shell, per-row times printed by the script
+variants:
+- name: rnr_preflop_chump
+  command: uv run python scripts/rnr_preflop.py --model chump
+  seeds: none (deterministic; check 2 draws its random strategies from seed 0)
+  resolved_args:
+    model: chump
+    perturb: 0.5
+    bb: 10.0
+    boards: 200000
+    p: [0.0, 1.0, 0.1, 0.5]
+    root_iters: 300
+    iters: 1000
+    truth_iters: 1000
+    br_tol: 0.0001
+    nash_tol: 0.001
+    monotone_tol: 0.001
+pooling: none; summary.md copies the numbers printed in run.log
+raw_data:
+  local:
+  - results/2026-11-26_rnr_preflop_chump/run.log

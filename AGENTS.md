@@ -437,8 +437,49 @@ instead has no such bound and measurably loses. `scripts/rnr_leduc.py` checks p 
 with the full-game RNR. Report the exploitability of our strategy alone, never the NashConv
 of us and the model.
 
+**RNR on the public tree** ([general/rnr.py](src/oppex/cfr/general/rnr.py),
+[general/depth_limit.py](src/oppex/cfr/general/depth_limit.py)). The history version
+enumerates deals, so poker needs this one. The RNR chance node is invisible on the public
+tree: only the opponent's infoset axis doubles (known copy first), terminal and leaf
+matrices repeat along it, and the branch weights go into the opponent's root reach, which
+scales our values and none of the opponent's own. Known keys are `(KNOWN, ref, key)`
+because poker reuses hand indices as keys in every state. `depth_limit.cut` builds exact
+normal-form leaves where no private information arrives below the cut (a pure
+continuation is one action per own public state); leaves and gadgets need the optional
+incidence `PublicState.C`, which `from_poker` (`MASK`) and `to_public_game` fill.
+`scripts/rnr_leduc_public.py` checks it against the history RNR: after 10 iterations the
+two walks agree to 4e-13 per infoset (the different weighting only rescales our rows,
+which regret matching ignores). `scripts/rnr_preflop.py` runs it on the 10 BB limp tree,
+against the sequence-form LP's value. There every leaf's pure strategies are one
+decision's actions, so the depth-limited root solve equals the full solve iteration for
+iteration.
+
 Not yet for poker: board-aware showdowns for postflop subgames, per-card alternative
 values across a street-closing leaf, and `T×T` leaf values for a free opponent.
+
+**Per-hand RNR in HUNL — UNSAFE** ([rnr_resolving.py](src/oppex/policy_gradient/rnr_resolving.py),
+[rnr_row_cfr.py](src/oppex/cfr/rnr_row_cfr.py), `play_slumbot.py --rnr-p P`). A cheap
+first RNR for full HUNL, decided 2026-11-26; why it is unsafe is in
+`notes/hunl_unsafe_rnr.md`, and every result from it must say so. Only the hand we hold
+is re-solved: base-fix's single-hand game against Slumbot with weight p, plus a Resolve
+gadget against a free opponent with weight 1 − p, in which our other hands are fixed rows
+at the blueprint. In play every hand is re-solved on its own, so the per-hand guarantees do
+not combine and exploitability is not bounded.
+- **The free branch** needs values per opponent hand. Showdowns use
+  `equity.board_sign_matrix`, the 1326×1326 expected sign on a board, cached per board
+  (about 10 s on a flop). Leaves are rolled out by opponent-hand bucket
+  (`FreeLeafRollouts`, `--free-buckets`, `--free-games`) for all 4×4 continuation pairs:
+  per-hand rollouts would cost about 70M games per preflop solve.
+- **alt** is the CBV against our range at the blueprint.
+- **The row solver** is simultaneous DCFR. Our step is `infoset_cfr.update` on the game
+  with the free branch contracted in. At p = 1 that term is exactly 0, so play equals
+  `Resolver(seed_rule="state")` bit for bit.
+- **Seeds:** RNR solves seed their rollouts by state (seat, hand, history, board), so our
+  play is a fixed function of the hand and can be recomputed for any hand we might hold,
+  as a later sampled LBR needs. Base-fix keeps `seed_rule="count"`.
+- **Checks:** `scripts/rnr_preflop_rows.py` measures the exact exploitability of
+  per-hand re-solving in the 10 BB preflop game; `validate_rnr_resolving.py` checks the
+  free values and the p = 1 identity.
 
 ### Leduc Hold'em ([leduc_holdem.py](src/oppex/envs/leduc_holdem.py))
 

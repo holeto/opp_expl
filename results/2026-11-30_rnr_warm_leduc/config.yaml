@@ -1,0 +1,66 @@
+# Configuration of one experiment. command: the CLI call ({seed} is the seed where one exists);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory.
+experiment: 2026-11-30_rnr_warm_leduc
+question: Does warm-starting the RNR gadget re-solves from the parent's strategy reach the full-game RNR objective with fewer iterations on Leduc, and does it never end worse than a cold start?
+checkpoint: null
+opponent: chump (always call; check when nobody has bet) and perturbed (the reference LP Nash with, in round 2 at every infoset facing a bet, half of the fold probability moved to call, --perturb 0.5), one run each
+reference:
+  source: the full-game RNR at the same p, 3000 iterations, computed in the same run (F_full); src/oppex/envs/leduc_nash.pkl for exploitability and the perturbed model
+agent:
+  type: depth-limited restricted Nash response with RNR gadget re-solves of round 2 (variant B, CBV alternative values), on the public tree (oppex.cfr.general.rnr.rnr_walk)
+  settings:
+    game: Leduc Hold'em, public tree by infoset closure, 15 round-2 cuts (as in 2026-11-26_rnr_leduc_public)
+    root_solve: 1000 iterations, exact normal-form leaves (depth_limit.cut), the same solve for every start and budget (memoised)
+    starts: "cold: zero tables; regret10: pscfr.warm_tables(weight 10, mode regret), Brown & Sandholm's strategy-based warm start, regrets = 10 x instantaneous regrets of the parent profile; policy10 / policy100: mode policy, regrets = W x the row's largest instantaneous regret spread in proportion to the parent's strategy, so CFR first plays the parent; in every warm start the strategy sums are W x reach x parent and the DCFR schedule continues from iteration W"
+    warm_profile: our rows and the free opponent's rows at the parent's strategy (the free opponent's below the cut from its root solve), the known copy at the model, the gate at FOLLOW
+    budgets: 10, 30, 100, 300, 1000, 3000 iterations per re-solve (counted after the warm start)
+    p: 0, 0.1, 0.5
+    seats: the exploiter in each seat separately, the model in the other; tables give the mean of the two seats
+    solver: alternating DCFR (1.5, 0, 2), float64
+code:
+  exact_commit: null
+  after_commit: b9b8288
+  uncommitted: src/oppex/cfr/general/pscfr.py (warm_tables, solve(init=)), src/oppex/cfr/general/rnr.py (rnr_walk warm, memo, warm_mode; _warm_profile), scripts/rnr_warm_leduc.py (new); plus the public-tree RNR code of 2026-11-26_rnr_leduc_public
+  how_known: file modification times (pscfr.py and rnr.py 14:30:46, the script 14:31:53, the run started 14:31:53) and git status --short in the working tree; no edits to these files during the run
+jobs:
+- id: null
+  name: local run, perturbed
+  start: 2026-11-30T14:31:53+01:00
+  end: 2026-11-30T15:01:21+01:00
+  tasks: 1 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; JAX on CPU)
+- id: null
+  name: local run, chump
+  start: 2026-11-30T14:31:53+01:00
+  end: 2026-11-30T15:01:22+01:00
+  tasks: 1 (completed, exit 0)
+  state: COMPLETED
+  partition: local (12th Gen Intel i5-12450H, 12 threads, WSL2; JAX on CPU)
+runtime:
+  wall_time: 29 min 28 s each, the two runs concurrently
+  per_part: in the logs, column time (seconds per p, budget and start, both seats)
+  how_known: start/end timestamps written to the logs by the shell, per-row times printed by the script
+variants:
+- name: perturbed
+  command: uv run python scripts/rnr_warm_leduc.py --model perturbed
+  seeds: none (deterministic)
+  resolved_args: &args
+    model: perturbed
+    perturb: 0.5
+    p: [0.0, 0.1, 0.5]
+    iters: [10, 30, 100, 300, 1000, 3000]
+    root_iters: 1000
+    truth_iters: 3000
+- name: chump
+  command: uv run python scripts/rnr_warm_leduc.py --model chump
+  seeds: none (deterministic)
+  resolved_args:
+    <<: *args
+    model: chump
+pooling: none; summary.md copies the per-seat-mean rows of the logs
+raw_data:
+  local:
+  - results/2026-11-30_rnr_warm_leduc/run_perturbed.log
+  - results/2026-11-30_rnr_warm_leduc/run_chump.log

@@ -22,6 +22,10 @@ spelled out per state:
   chance reach like ``U``, plus ``W[j0, j1]``, the chance-weighted incidence
   alone. ``W`` turns an opponent reach into the mass a cfv is measured against.
   ``t_legal`` masks the continuations an infoset does not have.
+* **Incidence** ``C[j0, j1]`` at a decision state (optional): the chance reach
+  of the state's histories, summed per infoset pair. Values never need it, but
+  a depth limit or a gadget placed at the state does: it is the leaf's ``W``
+  and what a Resolve gadget's TERMINATE pays through.
 
 Reaches exclude chance; it enters only through ``U``, ``V`` and ``W``, which is
 why a public chance state needs no special handling: nobody acts, every map is
@@ -45,7 +49,8 @@ class PublicState:
   ``legal[i]`` is ``(n_i, A)`` and only read when player ``i`` acts.
   ``children`` holds ``(child id, map0, map1)``. ``keys[i]`` names player
   ``i``'s infosets (bytes for an extracted tree, the hand index in poker), so
-  strategies can be read back.
+  strategies can be read back. ``C`` is the optional incidence at a decision
+  state (see the module docstring).
   """
 
   kind: int
@@ -59,6 +64,7 @@ class PublicState:
   t_legal: tuple[np.ndarray, np.ndarray] | None = None
   keys: tuple[list, list] | None = None
   ref: Any = None
+  C: np.ndarray | None = None
 
 
 @dataclass
@@ -81,7 +87,9 @@ class PublicGame:
       n0, n1 = st.n_inf
       if st.kind == TERMINAL:
         assert st.U is not None and st.U.shape == (n0, n1), s
-      elif st.kind == LEAF:
+      if st.C is not None:
+        assert st.C.shape == (n0, n1), s
+      if st.kind == LEAF:
         assert st.V.ndim == 4 and st.V.shape[2:] == (n0, n1), (s, st.V.shape)
         assert st.W.shape == (n0, n1)
         assert st.t_legal[0].shape == (n0, st.V.shape[0])
