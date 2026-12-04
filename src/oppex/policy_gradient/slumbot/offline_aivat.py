@@ -39,8 +39,8 @@ from ...cfr.cards import HAND_INDEX, N_HANDS
 from ...cfr.subgame import build_subgame, replay_betting
 from ..resolving import Solution
 from ..resolving_aivat import ResolvingAivat, report_aivat
+from .model import _advance
 from .play import RealGame, card_index, tokenize
-from .rollouts import _advance
 
 
 # ── Saved solves ─────────────────────────────────────────────────────────────
@@ -50,8 +50,9 @@ def save_hand_solves(path: str, solves: list, h: int, depth: int | None,
                      ours: int | None = None) -> None:
   """Writes the played ``solves`` of one hand, restricted to Slumbot's hand ``h``.
 
-  Full-range RNR solves (``rnr_full.py``, dicts) are also restricted to our hand
-  ``ours`` (``_full_range_arrays``); ``load_hand_solves`` does not read them yet.
+  Full-range RNR solves (``rnr_full.py``, dicts) keep our strategy for every hand
+  and the rest at our hand ``ours`` (``_full_range_arrays``); ``load_hand_solves``
+  does not read them yet.
   """
   arrays = {"n": np.array(len(solves)), "h": np.array(h),
             "depth": np.array(-1 if depth is None else depth)}
@@ -98,7 +99,11 @@ def _full_range_arrays(pre: str, sol: dict, h: int, ours: int) -> dict:
   pad = lambda qs: np.array([list(q) + [-1] * (width - len(q)) for q in qs] or
                             np.zeros((0, width)), np.int32).reshape(len(qs), width)
   b = sol["bucket"]
-  return {
+  # Our strategy for every hand, (node, hand, atom) in the order of node_paths.
+  # Cached solves are left out: the cache directory keeps them whole.
+  rows = {} if sol["stats"].get("cached") else {
+    f"{pre}rows": np.stack([np.asarray(sol["rows"][q], np.float32) for q in paths])}
+  return rows | {
     f"{pre}kind": np.array("rnr_full"),
     f"{pre}history": np.array(sol["history"], np.int32),
     f"{pre}board": np.array(sol["board"], np.int32),

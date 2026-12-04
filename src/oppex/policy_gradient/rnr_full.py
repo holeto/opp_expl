@@ -99,12 +99,12 @@ class FullRNRResolver:
                free_games: int = 8, known_games: int = 16, iters: int = 500,
                depth: int | None = 4, seed: int = 0, factor: float = PLURIBUS_FACTOR,
                cache_dir: str | None = None, solve_cache: bool = True,
-               leaf_cache: bool = True, games_per_call: int = 4096, alt_kind: str = "cbv",
+               leaf_cache: bool = True, games_per_call: int = 16384, alt_kind: str = "cbv",
                **_ignored) -> None:
     """``games_per_call`` sizes the rollouts' batches (the known ones take
-    ``games_per_call // known_games`` rows). 4096 was the fastest per hand on
-    both a V100 and an H200: larger batches speed up the H200's free rollouts
-    but slow the known ones more (``results/2026-11-30_rnr_full_timing``)."""
+    ``games_per_call // known_games`` rows). On an H200, 16384 is faster than
+    4096 for both kinds (``results/2026-12-03_rnr_cpp_rollouts_h200``). The size
+    changes the network's rounding and so, rarely, an action."""
     self.bp, self.ev = bp, np.asarray(ev, np.float64)
     self.rules = bp.env.rules
     self.p, self.K, self.iters, self.depth, self.seed = float(p), int(n_buckets), iters, depth, seed

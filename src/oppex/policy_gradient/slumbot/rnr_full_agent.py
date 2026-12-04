@@ -22,7 +22,7 @@ class SlumbotFullRNRAgent(SlumbotResolvingAgent):
 
   def __init__(self, run_dir, checkpoint, which, ev, p: float, n_buckets: int = 8,
                free_games: int = 8, known_games: int = 16, cache_dir: str | None = None,
-               solve_cache: bool = True, leaf_cache: bool = True, games_per_call: int = 4096,
+               solve_cache: bool = True, leaf_cache: bool = True, games_per_call: int = 16384,
                alt_kind: str = "cbv", **kw) -> None:
     # Read by _resolver_kw, which the parent's constructor calls.
     self._full = {"p": float(p), "n_buckets": int(n_buckets), "free_games": int(free_games),

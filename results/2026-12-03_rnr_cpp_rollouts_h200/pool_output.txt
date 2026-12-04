@@ -1,0 +1,87 @@
+######## mean seconds per fresh solve
+padded
+                     all n 120 setup   0.07 known_reach   0.75 free_leaves   1.32 known_leaves   3.31 alt   0.09 cfr   0.38 total   5.94
+                 preflop n   2 setup   0.15 known_reach   0.29 free_leaves   5.43 known_leaves  20.11 alt   1.25 cfr   3.51 total  30.82
+                    flop n  58 setup   0.08 known_reach   0.77 free_leaves   1.75 known_leaves   4.71 alt   0.11 cfr   0.39 total   7.84
+                    turn n  41 setup   0.06 known_reach   0.76 free_leaves   0.99 known_leaves   1.98 alt   0.03 cfr   0.27 total   4.11
+                   river n  19 setup   0.06 known_reach   0.71 free_leaves   0.26 known_leaves   0.15 alt   0.06 cfr   0.24 total   1.50
+     postflop, hands 0-9 n  13 setup   0.14 known_reach   0.79 free_leaves   1.12 known_leaves   3.21 alt   0.48 cfr   0.59 total   6.37
+   postflop, hands 10-49 n  55 setup   0.06 known_reach   0.67 free_leaves   1.04 known_leaves   2.81 alt   0.03 cfr   0.27 total   4.90
+   postflop, hands 50-99 n  50 setup   0.06 known_reach   0.84 free_leaves   1.51 known_leaves   3.22 alt   0.02 cfr   0.31 total   5.99
+cpp
+                     all n 130 setup   0.07 known_reach   0.48 free_leaves   1.25 known_leaves   0.50 alt   0.09 cfr   0.36 total   2.78
+                 preflop n   2 setup   0.15 known_reach   0.27 free_leaves   5.37 known_leaves   3.69 alt   1.19 cfr   3.43 total  14.18
+                    flop n  61 setup   0.08 known_reach   0.41 free_leaves   1.70 known_leaves   0.72 alt   0.11 cfr   0.38 total   3.43
+                    turn n  47 setup   0.06 known_reach   0.51 free_leaves   0.93 known_leaves   0.27 alt   0.03 cfr   0.26 total   2.08
+                   river n  20 setup   0.06 known_reach   0.65 free_leaves   0.25 known_leaves   0.02 alt   0.06 cfr   0.23 total   1.28
+     postflop, hands 0-9 n  13 setup   0.14 known_reach   0.56 free_leaves   1.09 known_leaves   0.47 alt   0.48 cfr   0.58 total   3.35
+   postflop, hands 10-49 n  56 setup   0.06 known_reach   0.44 free_leaves   1.07 known_leaves   0.40 alt   0.03 cfr   0.27 total   2.29
+   postflop, hands 50-99 n  59 setup   0.06 known_reach   0.52 free_leaves   1.32 known_leaves   0.48 alt   0.02 cfr   0.29 total   2.72
+cpp_gpc16k
+                     all n 132 setup   0.07 known_reach   0.48 free_leaves   0.84 known_leaves   0.41 alt   0.09 cfr   0.36 total   2.26
+                 preflop n   2 setup   0.15 known_reach   0.27 free_leaves   4.22 known_leaves   3.99 alt   1.15 cfr   3.41 total  13.25
+                    flop n  65 setup   0.08 known_reach   0.43 free_leaves   1.07 known_leaves   0.54 alt   0.10 cfr   0.38 total   2.62
+                    turn n  47 setup   0.06 known_reach   0.52 free_leaves   0.63 known_leaves   0.21 alt   0.03 cfr   0.27 total   1.74
+                   river n  18 setup   0.06 known_reach   0.57 free_leaves   0.15 known_leaves   0.02 alt   0.06 cfr   0.22 total   1.10
+     postflop, hands 0-9 n  14 setup   0.13 known_reach   0.55 free_leaves   0.78 known_leaves   0.43 alt   0.44 cfr   0.56 total   2.93
+   postflop, hands 10-49 n  57 setup   0.06 known_reach   0.47 free_leaves   0.72 known_leaves   0.36 alt   0.03 cfr   0.28 total   1.94
+   postflop, hands 50-99 n  59 setup   0.06 known_reach   0.48 free_leaves   0.84 known_leaves   0.33 alt   0.02 cfr   0.29 total   2.04
+cpp_repeat
+                     all n 121 setup   0.08 known_reach   0.45 free_leaves   1.33 known_leaves   0.51 alt   0.10 cfr   0.39 total   2.87
+                 preflop n   2 setup   0.16 known_reach   0.25 free_leaves   5.48 known_leaves   3.90 alt   1.44 cfr   4.26 total  15.55
+                    flop n  58 setup   0.09 known_reach   0.38 free_leaves   1.77 known_leaves   0.73 alt   0.11 cfr   0.39 total   3.49
+                    turn n  41 setup   0.07 known_reach   0.46 free_leaves   1.02 known_leaves   0.27 alt   0.03 cfr   0.28 total   2.15
+                   river n  20 setup   0.07 known_reach   0.63 free_leaves   0.26 known_leaves   0.02 alt   0.06 cfr   0.24 total   1.30
+     postflop, hands 0-9 n  13 setup   0.16 known_reach   0.52 free_leaves   1.15 known_leaves   0.52 alt   0.48 cfr   0.59 total   3.44
+   postflop, hands 10-49 n  56 setup   0.06 known_reach   0.38 free_leaves   1.07 known_leaves   0.41 alt   0.03 cfr   0.27 total   2.25
+   postflop, hands 50-99 n  50 setup   0.07 known_reach   0.51 free_leaves   1.49 known_leaves   0.49 alt   0.02 cfr   0.31 total   2.92
+
+######## summed solve time per hand (s)
+      padded: 7.14, hands 10-99 6.32, hands 50-99 5.99; by part: setup 0.08, known_reach 0.90, free_leaves 1.58, known_leaves 3.98, alt 0.11, cfr 0.45
+         cpp: 3.61, hands 10-99 3.21, hands 50-99 3.22; by part: setup 0.09, known_reach 0.63, free_leaves 1.63, known_leaves 0.65, alt 0.12, cfr 0.47
+  cpp_gpc16k: 2.98, hands 10-99 2.57, hands 50-99 2.41; by part: setup 0.09, known_reach 0.63, free_leaves 1.10, known_leaves 0.54, alt 0.11, cfr 0.48
+  cpp_repeat: 3.48, hands 10-99 3.02, hands 50-99 2.92; by part: setup 0.10, known_reach 0.54, free_leaves 1.60, known_leaves 0.62, alt 0.12, cfr 0.47
+
+######## known-leaf seconds per fresh postflop solve: median / mean / max
+      padded: 2.61 / 3.03 / 10.59
+         cpp: 0.35 / 0.45 / 2.32
+  cpp_gpc16k: 0.29 / 0.35 / 1.23
+  cpp_repeat: 0.37 / 0.45 / 1.71
+
+######## play of two runs
+  padded and cpp: identical actions in 66 of 100 hands, first difference at hand 6
+  padded and cpp_gpc16k: identical actions in 63 of 100 hands, first difference at hand 2
+  cpp and cpp_repeat: identical actions in 70 of 100 hands, first difference at hand 6
+  padded and cpp_repeat: identical actions in 96 of 100 hands, first difference at hand 37
+
+######## preflop leaf tables and the SB's opening solve of two runs
+  padded and cpp, free: of 698368 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  padded and cpp, known: of 174592 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  padded and cpp, our strategy in the opening solve: mean |difference| 6.5e-04, max 0.071
+  padded and cpp_gpc16k, free: of 698368 cells 31875 differ, 53 by more than 0.001 chips (max 80.00)
+  padded and cpp_gpc16k, known: of 174592 cells 4 differ, 4 by more than 0.001 chips (max 18.25)
+  padded and cpp_gpc16k, our strategy in the opening solve: mean |difference| 9.9e-03, max 0.818
+  cpp and cpp_repeat, free: of 698368 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  cpp and cpp_repeat, known: of 174592 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  cpp and cpp_repeat, our strategy in the opening solve: mean |difference| 6.5e-04, max 0.071
+  padded and cpp_repeat, free: of 698368 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  padded and cpp_repeat, known: of 174592 cells 0 differ, 0 by more than 0.001 chips (max 0.00)
+  padded and cpp_repeat, our strategy in the opening solve: mean |difference| 0.0e+00, max 0.000
+
+######## winnings, mbb/hand (50 duplicate pairs) +- 95%
+  padded: -600 +- 4199
+  cpp: -580 +- 5809
+  cpp_gpc16k: 1250 +- 4656
+  cpp_repeat: -920 +- 4173
+
+######## compiles
+  padded: 183 compiles, 30.9 s; _solve 2 (10.2 s), pair_rows 2 (5.8 s), _opponent_values 2 (4.2 s), probs 2 (3.6 s), start_pair 2 (1.8 s), stage 92 (1.3 s), _pair_sign_sums 3 (0.8 s)
+  cpp: 192 compiles, 30.5 s; _solve 2 (10.0 s), pair_rows 2 (5.6 s), _opponent_values 2 (4.2 s), probs 2 (3.5 s), start_pair 2 (1.8 s), stage 98 (1.3 s), _pair_sign_sums 3 (0.8 s)
+  cpp_gpc16k: 185 compiles, 30.4 s; _solve 2 (10.0 s), pair_rows 2 (5.5 s), _opponent_values 2 (4.0 s), probs 2 (3.5 s), start_pair 2 (1.9 s), stage 92 (1.2 s), _pair_sign_sums 3 (0.8 s)
+  cpp_repeat: 184 compiles, 33.4 s; _solve 2 (11.7 s), pair_rows 2 (6.0 s), _opponent_values 2 (4.6 s), probs 2 (3.5 s), start_pair 2 (1.9 s), stage 92 (1.3 s), _pair_sign_sums 3 (0.9 s)
+
+######## problems
+  padded: 100 hands, lost 0, rollout refusals 0
+  cpp: 100 hands, lost 0, rollout refusals 0
+  cpp_gpc16k: 100 hands, lost 0, rollout refusals 0
+  cpp_repeat: 100 hands, lost 0, rollout refusals 0

@@ -1,0 +1,60 @@
+diff --git a/src/pprobs.cpp b/src/pprobs.cpp
+index 4748a4f..052a073 100644
+--- a/src/pprobs.cpp
++++ b/src/pprobs.cpp
+@@ -6,6 +6,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ #include <string>
+ 
+@@ -367,11 +368,16 @@ double PProbs::Prob(unsigned int st, unsigned int g, unsigned int nt_id,
+     Reader *reader;
+     if (num_succs <= 2) reader = readers2_[st][g];
+     else                reader = readers4_[st][g];
+-    reader->SeekTo(byte_index);
+-    byte1 = reader->ReadUnsignedCharOrDie();
+-    if (num_succs > 2 && rem == 7) {
+-      byte2 = reader->ReadUnsignedCharOrDie();
++    // Not SeekTo(), which reads 64 KB per lookup and moves the file position
++    // that threads would share.
++    unsigned char bytes[2] = {0, 0};
++    ssize_t n = (num_succs > 2 && rem == 7) ? 2 : 1;
++    if (pread(reader->FD(), bytes, n, byte_index) != n) {
++      fprintf(stderr, "pread failed; file %s\n", reader->Filename().c_str());
++      exit(-1);
+     }
++    byte1 = bytes[0];
++    byte2 = bytes[1];
+   }
+   unsigned int selected_succ;
+   if (num_succs <= 2) {
+diff --git a/src/slumbot_rand.cpp b/src/slumbot_rand.cpp
+index f68b334..8247a73 100644
+--- a/src/slumbot_rand.cpp
++++ b/src/slumbot_rand.cpp
+@@ -16,8 +16,13 @@ void InitRand(void) {
+   srand48(time(0));
+ }
+ 
++// The state of RandZeroToOne(), per thread: the draws equal srand48(s); drand48().
++static thread_local unsigned short g_state[3] = {0x330E, 0, 0};
++
+ void SeedRand(int s) {
+-  srand48(s);
++  g_state[0] = 0x330E;
++  g_state[1] = s & 0xFFFF;
++  g_state[2] = (s >> 16) & 0xFFFF;
+ }
+ 
+ // Generates a random integer in the *closed* interval [lower,upper]
+@@ -38,6 +43,6 @@ double RandZeroToOne(void) {
+ #ifdef CYGWIN
+   return ((float)rand()/((float)RAND_MAX + 1.0));
+ #else
+-  return drand48();
++  return erand48(g_state);
+ #endif
+ }

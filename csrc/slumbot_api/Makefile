@@ -1,6 +1,7 @@
 # Builds libslumbot_api.so (for ctypes) and the validator against a slumbot_query checkout whose
-# objects are built with translation_hook.patch applied:
-#   cd $SLUMBOT_DIR && git apply <this dir>/translation_hook.patch && make binaries
+# objects are built with both patches applied:
+#   cd $SLUMBOT_DIR && git apply <this dir>/translation_hook.patch <this dir>/thread_safe_reads.patch
+#   make binaries
 #   make SLUMBOT_DIR=/path/to/slumbot_query
 # STATIC_RT links libstdc++ and libgcc into the library, so that it loads into a Python process
 # whatever libstdc++ that process already has; set STATIC_RT= to link them dynamically.
@@ -20,7 +21,7 @@ SB_OBJS = $(addprefix $(SLUMBOT_DIR)/obj/, split.o match_state.o cards.o io.o pa
 	hard_coded.o stateless_nl_agent.o betting_abstraction_params.o card_abstraction_params.o \
 	game_params.o runtime_params.o training_params.o)
 
-HEADS = slumbot_api.h slumbot_api_impl.h
+HEADS = slumbot_api.h slumbot_api_impl.h hand.h
 
 all: $(BUILD)/libslumbot_api.so $(BUILD)/validate
 
@@ -30,11 +31,14 @@ $(BUILD):
 $(BUILD)/slumbot_api.o: slumbot_api.cpp $(HEADS) $(SLUMBOT_DIR)/src/stateless_nl_agent.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
+$(BUILD)/rollouts.o: rollouts.cpp $(HEADS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -pthread -c -o $@ $<
+
 $(BUILD)/validate.o: validate.cpp $(HEADS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 # --exclude-libs keeps the static runtime's symbols out of the library's exports.
-$(BUILD)/libslumbot_api.so: $(BUILD)/slumbot_api.o $(SB_OBJS)
+$(BUILD)/libslumbot_api.so: $(BUILD)/slumbot_api.o $(BUILD)/rollouts.o $(SB_OBJS)
 	$(CXX) -shared -o $@ $^ $(STATIC_RT) -Wl,--no-undefined -Wl,--exclude-libs,ALL -pthread
 
 $(BUILD)/validate: $(BUILD)/validate.o $(BUILD)/slumbot_api.o $(SB_OBJS)

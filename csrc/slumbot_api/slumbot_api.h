@@ -17,8 +17,9 @@
  * is a mixture over u ~ U[0, 1), and sb_cells() partitions [0, 1) into the cells on which the
  * translated path is constant. sb_u_from_hand_no() gives the u of a live hand number (exact).
  *
- * Not thread-safe: the agent keeps one file handle per strategy file and seeks it per lookup.
- * One handle per process: the slumbot code keeps its configuration in globals.
+ * One handle per process: the slumbot code keeps its configuration in globals. The rollouts below
+ * query it from several threads, which needs thread_safe_reads.patch; the other functions are
+ * meant for one calling thread.
  */
 #ifndef SLUMBOT_API_H_
 #define SLUMBOT_API_H_
@@ -79,6 +80,44 @@ int sb_query(void *handle, int position, const char *actions, const int *board, 
 int sb_act_batch(void *handle, int n, const int *position, const char *actions,
                  const int *boards, const int *hands, const double *u, const double *r,
                  int *out_type, int *out_bet, int *status);
+
+/* Leaf rollouts against Slumbot. The caller (slumbot/rollouts.py) steps the env and our policy for
+ * n games at once; these functions keep each game's action string and chips, ask Slumbot, and map
+ * between its actions and the env's atoms (hand.h). Seats are the env's: 0 = small blind. Games are
+ * split over the process's CPUs, or $SLUMBOT_THREADS.
+ *
+ * sb_rollouts_deal sets the games: each starts in one of n_worlds states (world_actions: the
+ * strings back to back, each NUL-terminated; world_hands: 9 ints each, the fields of hand.h's
+ * Hand), or is not played (world = -1). boards: 5 cards each; cards: Slumbot's 2; u: its translation type;
+ * sign: +1 / 0 / -1 if we win / tie / lose the showdown. `scale` is Slumbot's chips per env chip.
+ * sb_rollouts_start begins a replay of the deal; Slumbot's answers are kept between replays.
+ *
+ * sb_rollouts_step plays one action in every live game. In: the player to act, live, and per atom
+ * legality and street total in env chips, the highest street total, the uniform r Slumbot's action
+ * is drawn with, and our atom in `atoms` where we act. Out: `atoms` also where Slumbot acts, `live`
+ * without the games that are over, the status of Slumbot's answers; `counts` (5) grows by Slumbot's
+ * actions, those served from the kept answers, refusals (played as check/call), our raises moved
+ * into the legal range, and tokens illegal in Slumbot's chips. Returns the number of live games.
+ *
+ * sb_rollouts_result writes each game's chips to us (Slumbot's chips; only with real_chips),
+ * SB_GAME_* flags and both players' chips. sb_rollouts_refusal gives the string and chips at a
+ * game's last refusal. */
+#define SB_GAME_SCORED 1    /* pay is set */
+#define SB_GAME_BROKEN 2    /* a token was illegal: the string is unusable, use the env's payoff */
+#define SB_GAME_OVER 4      /* the string ended */
+#define SB_GAME_ENV_FIRST 8 /* the env hand ended before the string */
+void *sb_rollouts_create(void *handle);
+void sb_rollouts_destroy(void *rollouts);
+int sb_rollouts_deal(void *rollouts, int seat, int scale, int real_chips, int n_worlds,
+                     const char *world_actions, const int *world_hands, int n, const int *world,
+                     const int *boards, const int *cards, const double *u, const int *sign);
+int sb_rollouts_start(void *rollouts);
+int sb_rollouts_step(void *rollouts, int n_atoms, const int *cur, unsigned char *live,
+                     const unsigned char *legal, const double *totals, const double *street_max,
+                     const double *r, int *atoms, int *status, long long *counts);
+int sb_rollouts_result(void *rollouts, const unsigned char *env_done, double *pay, int *flags,
+                       int *committed);
+int sb_rollouts_refusal(void *rollouts, int game, char *out, int out_len, int *committed);
 
 /* The translation cells of a public state: the partition of u in [0, 1) by the outcomes of all
  * opponent-bet translations along `actions` (opponent = not `position`). Each cell is a union of

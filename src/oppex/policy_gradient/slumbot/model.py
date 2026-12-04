@@ -113,26 +113,30 @@ def _intersect(a, b) -> tuple:
 
 
 def _clone(g: RealGame) -> RealGame:
-  # copy.copy without its generic __reduce_ex__ path: the rollouts clone
-  # millions of trackers per solve, and this is several times faster.
+  # copy.copy without its generic __reduce_ex__ path, several times faster.
   g2 = RealGame.__new__(RealGame)
   g2.__dict__.update(g.__dict__)
   g2.committed, g2.street_committed = list(g.committed), list(g.street_committed)
   return g2
 
 
-def _apply(world: _World, token: str, lik=None) -> _World | None:
-  # The world after one token, with '/' when the street ends; None if the
-  # token is illegal in Slumbot's chips.
-  g = _clone(world.game)
-  street = g.street
+def _advance(game: RealGame, actions: str, token: str) -> tuple[RealGame, str] | None:
+  # Slumbot's chip tracker (a new one) and string after one token, '/' when the
+  # street ends. Returns None if the token is illegal in Slumbot's chips.
+  g = _clone(game)
   try:
     g.apply(token[0], int(token[1:]) if token[0] == "b" else None)
   except AssertionError:
     return None
-  sep = "/" if not g.done and g.street != street else ""
-  return _World(world.ivs, world.actions + token + sep, g,
-                world.lik if lik is None else lik)
+  return g, actions + token + ("/" if not g.done and g.street != game.street else "")
+
+
+def _apply(world: _World, token: str, lik=None) -> _World | None:
+  # The world after one token; None if it is illegal.
+  nxt = _advance(world.game, world.actions, token)
+  if nxt is None:
+    return None
+  return _World(world.ivs, nxt[1], nxt[0], world.lik if lik is None else lik)
 
 
 def our_token(atom: int, total: float, street_max: float, g: RealGame, seat: int,

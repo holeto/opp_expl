@@ -189,6 +189,12 @@ SlumbotApi *Create(const string &dir, int p1_it, int p2_it, string *err) {
 
 // ── Translation draws ────────────────────────────────────────────────────────
 
+thread_local SlumbotApi::Mode SlumbotApi::mode_ = SlumbotApi::Mode::kLive;
+thread_local uint64_t SlumbotApi::u48_ = 0;
+thread_local vector<char> SlumbotApi::script_;
+thread_local vector<Draw> SlumbotApi::draws_;
+thread_local bool SlumbotApi::last_translate_stalled_ = false;
+
 double SlumbotApi::TranslationDraw(int hand_index, bool p1_choice, size_t path_size,
                                    double below_prob) {
   if (mode_ == Mode::kLive) {
@@ -325,24 +331,25 @@ int SlumbotApi::Prepare(int position, const string &action_str, double u, Public
   return SB_OK;
 }
 
-void SlumbotApi::AllocBuckets() {
-  int max_street = Game::MaxStreet();
-  buckets_ = new int **[2];
-  for (int p1 = 0; p1 <= 1; ++p1) {
-    buckets_[p1] = new int *[max_street + 1];
-    for (int st = 0; st <= max_street; ++st) buckets_[p1][st] = new int[num_bucketings_[st]];
+// The per-street buckets UpdateCards fills, [p1][street][bucketing].
+class BucketTable {
+ public:
+  explicit BucketTable(const int *num_bucketings) {
+    for (int p1 = 0; p1 <= 1; ++p1) {
+      for (int st = 0; st <= 3; ++st) {
+        data_[p1][st].resize(num_bucketings[st]);
+        streets_[p1][st] = data_[p1][st].data();
+      }
+      sides_[p1] = streets_[p1];
+    }
   }
-}
+  int ***Get() { return sides_; }
 
-SlumbotApi::~SlumbotApi() {
-  if (buckets_ == nullptr) return;
-  int max_street = Game::MaxStreet();
-  for (int p1 = 0; p1 <= 1; ++p1) {
-    for (int st = 0; st <= max_street; ++st) delete[] buckets_[p1][st];
-    delete[] buckets_[p1];
-  }
-  delete[] buckets_;
-}
+ private:
+  vector<int> data_[2][4];
+  int *streets_[2][4];
+  int **sides_[2];
+};
 
 static const int kBoardCards[4] = {0, 3, 4, 5};
 
@@ -371,17 +378,18 @@ int SlumbotApi::QueryHand(const PublicState &ps, const Card *board, int board_st
   for (int i = 0; i < kBoardCards[board_street]; ++i) {
     if (board[i] == c1 || board[i] == c2) return 1;
   }
-  if (buckets_ == nullptr) AllocBuckets();
+  static thread_local BucketTable table(num_bucketings_);
+  int ***buckets = table.Get();
   Card cards[5];
   std::copy(board, board + 5, cards);
   UpdateCards(board_street, static_cast<Card>(std::max(c1, c2)),
-              static_cast<Card>(std::min(c1, c2)), cards, buckets_);
+              static_cast<Card>(std::min(c1, c2)), cards, buckets);
 
   // As HandleStateChange from GetActionProbs on, with the distribution instead of a sample.
   vector<Node *> path = ps.path;  // GetActionProbs may replace the last node (HandleRaise)
   int opp_bet_amount = 0;
   bool force_all_in = false, force_call = false;
-  double *probs = GetActionProbs(ps.actions, &path, ps.sob_node, 0, buckets_, ps.p1,
+  double *probs = GetActionProbs(ps.actions, &path, ps.sob_node, 0, buckets, ps.p1,
                                  &opp_bet_amount, &force_all_in, &force_call);
   Node *node = path.back();
   int call_type = ps.facing_bet ? SB_CALL : SB_CHECK;
@@ -391,7 +399,7 @@ int SlumbotApi::QueryHand(const PublicState &ps, const Card *board, int board_st
     return 0;
   }
   if (probs == nullptr) return SB_ERR_INTERNAL;
-  HardCodedResponse(node, ps.p1, buckets_, probs);
+  HardCodedResponse(node, ps.p1, buckets, probs);
   int num_succs = node->NumSuccs();
   int csi = node->CallSuccIndex();
   int fsi = node->FoldSuccIndex();
@@ -532,6 +540,43 @@ int SlumbotApi::ExportTree(bool slumbot_is_sb, const string &out_path) {
   return next_id;
 }
 
+// ── One decision ─────────────────────────────────────────────────────────────────
+
+int ActOne(void *handle, int position, const string &action_str, const int *board, const int *hand,
+           double u, double r, int *type, int *bet) {
+  *type = *bet = 0;
+  try {
+    SlumbotApi *api = static_cast<SlumbotApi *>(handle);
+    PublicState ps;
+    int st = api->Prepare(position, action_str, u, &ps);
+    if (st != SB_OK) return st;
+    Card sorted[5];
+    int board_street;
+    if (ps.street < 0 || ps.street > 3 ||
+        !SlumbotApi::SortBoard(board, kBoardCards[ps.street], sorted, &board_street)) {
+      return SB_ERR_ARGS;
+    }
+    vector<OutAction> out;
+    st = api->QueryHand(ps, sorted, board_street, hand[0], hand[1], &out);
+    if (st < 0) return st;
+    // A hand that conflicts with the board (1) is the caller's error here.
+    if (st == 1 || out.empty()) return SB_ERR_ARGS;
+    // The live agent's sampling: the first successor whose cumulative
+    // probability exceeds r, else the last.
+    size_t s = 0;
+    double cum = 0.0;
+    for (; s + 1 < out.size(); ++s) {
+      cum += out[s].prob;
+      if (r < cum) break;
+    }
+    *type = out[s].type;
+    *bet = out[s].bet;
+    return SB_OK;
+  } catch (const std::exception &) {
+    return SB_ERR_INTERNAL;
+  }
+}
+
 }  // namespace sbapi
 
 // ── C interface ──────────────────────────────────────────────────────────────
@@ -601,45 +646,11 @@ int sb_act_batch(void *handle, int n, const int *position, const char *actions,
                  const int *boards, const int *hands, const double *u, const double *r,
                  int *out_type, int *out_bet, int *status) {
   if (handle == nullptr || actions == nullptr || n < 0) return SB_ERR_ARGS;
-  SlumbotApi *api = static_cast<SlumbotApi *>(handle);
-  const char *a = actions;
-  vector<sbapi::OutAction> out;
   for (int g = 0; g < n; ++g) {
-    string action_str(a);
-    a += action_str.size() + 1;
-    out_type[g] = out_bet[g] = 0;
-    try {
-      sbapi::PublicState ps;
-      int st = api->Prepare(position[g], action_str, u[g], &ps);
-      Card sorted[5];
-      int board_street;
-      static const int kCards[4] = {0, 3, 4, 5};
-      if (st == SB_OK && (ps.street < 0 || ps.street > 3 ||
-                          !SlumbotApi::SortBoard(boards + 5 * g, kCards[ps.street], sorted,
-                                                 &board_street))) {
-        st = SB_ERR_ARGS;
-      }
-      if (st == SB_OK) {
-        st = api->QueryHand(ps, sorted, board_street, hands[2 * g], hands[2 * g + 1], &out);
-        // A hand that conflicts with the board (1) is the caller's error here.
-        if (st == 1 || out.empty()) st = SB_ERR_ARGS;
-      }
-      if (st == SB_OK) {
-        // The live agent's sampling: the first successor whose cumulative
-        // probability exceeds r, else the last.
-        size_t s = 0;
-        double cum = 0.0;
-        for (; s + 1 < out.size(); ++s) {
-          cum += out[s].prob;
-          if (r[g] < cum) break;
-        }
-        out_type[g] = out[s].type;
-        out_bet[g] = out[s].bet;
-      }
-      status[g] = st;
-    } catch (const std::exception &) {
-      status[g] = SB_ERR_INTERNAL;
-    }
+    string action_str(actions);
+    actions += action_str.size() + 1;
+    status[g] = sbapi::ActOne(handle, position[g], action_str, boards + 5 * g, hands + 2 * g, u[g],
+                              r[g], &out_type[g], &out_bet[g]);
   }
   return SB_OK;
 }

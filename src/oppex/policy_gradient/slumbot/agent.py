@@ -44,10 +44,10 @@ from ...envs.betting import CALL, FOLD
 from ..blueprint import PLURIBUS_FACTOR
 from ..resolving import ResolvingAgent, _view
 from . import native
-from .model import SlumbotModel, our_token, slumbot_atom
+from .model import SlumbotModel, _advance, our_token, slumbot_atom
 from .offline_aivat import save_hand_solves
 from .play import RealGame, card_index, real_incr
-from .rollouts import SlumbotRollouts, _advance
+from .rollouts import SlumbotRollouts
 
 _VISIBLE = (0, 3, 4, 5)
 _KIND = {"fold": native.SB_FOLD, "check": native.SB_CHECK, "call": native.SB_CALL}

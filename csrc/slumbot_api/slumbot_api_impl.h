@@ -66,7 +66,6 @@ struct PublicState {
 class SlumbotApi : public StatelessNLAgent {
  public:
   using StatelessNLAgent::StatelessNLAgent;
-  ~SlumbotApi() override;
 
   // Validates the action string, checks that `position` is to act and builds the path for u.
   int Prepare(int position, const std::string &action_str, double u, PublicState *ps);
@@ -96,14 +95,13 @@ class SlumbotApi : public StatelessNLAgent {
   void ProcessActionsSafe(std::vector<Action> *actions, bool p1, bool cells_mode,
                           std::vector<Node *> *path, Node **sob_node, bool *terminate,
                           int *last_bet_to);
-  void AllocBuckets();
 
-  Mode mode_ = Mode::kLive;
-  uint64_t u48_ = 0;
-  std::vector<char> script_;  // forced outcomes of the first draws: 1 = below, 0 = above
-  std::vector<Draw> draws_;
-  bool last_translate_stalled_ = false;  // the last action's Translate left the path unchanged
-  int ***buckets_ = nullptr;  // current_buckets[p1][street][bucketing]
+  // The scratch of one query, per thread so that threads can query one agent together.
+  static thread_local Mode mode_;
+  static thread_local uint64_t u48_;
+  static thread_local std::vector<char> script_;  // forced outcomes of the first draws: 1 = below
+  static thread_local std::vector<Draw> draws_;
+  static thread_local bool last_translate_stalled_;  // the last Translate left the path unchanged
 };
 
 // Loads the configuration globals and builds the agent (as query_strategy's main does).

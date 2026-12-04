@@ -1,0 +1,24 @@
+######## N = 1: 100 hands
+  solve s/hand per process 2.75, per GPU 2.75; after the first 10 hands 2.50, per GPU 2.50 (+- 0.51)
+  per process by seed: 2.50
+  116 fresh solves after the first 10 hands, seconds per hand: setup 0.08, known_reach 0.58, free_leaves 1.01, known_leaves 0.39, alt 0.03, cfr 0.38
+  fresh preflop solves: 0
+  GPU use mean 46%, peak memory 1.7 GiB
+  winnings 1605 +- 4620 mbb/hand (duplicate)
+  lost 0, rollout refusals 0
+######## N = 2: 200 hands
+  solve s/hand per process 3.63, per GPU 1.82; after the first 10 hands 3.33, per GPU 1.67 (+- 0.24)
+  per process by seed: 3.23, 3.43
+  245 fresh solves after the first 10 hands, seconds per hand: setup 0.15, known_reach 0.67, free_leaves 1.44, known_leaves 0.39, alt 0.04, cfr 0.63
+  fresh preflop solves: 0
+  GPU use mean 73%, peak memory 3.3 GiB
+  winnings 2350 +- 3226 mbb/hand (duplicate)
+  lost 0, rollout refusals 0
+######## N = 4: 400 hands
+  solve s/hand per process 5.70, per GPU 1.43; after the first 10 hands 5.33, per GPU 1.33 (+- 0.15)
+  per process by seed: 5.52, 5.47, 5.16, 5.18
+  442 fresh solves after the first 10 hands, seconds per hand: setup 0.34, known_reach 0.73, free_leaves 2.54, known_leaves 0.48, alt 0.06, cfr 1.17
+  fresh preflop solves: 2
+  GPU use mean 92%, peak memory 6.6 GiB
+  winnings 904 +- 2058 mbb/hand (duplicate)
+  lost 0, rollout refusals 0

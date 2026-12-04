@@ -56,10 +56,9 @@ from ...envs.betting import ALL_IN, CALL, FOLD, NUM_POINT_ATOMS
 from ..resolving import _view, compatible, showdown_sign
 from .agent import SlumbotResolvingAgent
 from .api import BIG_BLIND, STACK_SIZE
-from .model import our_token
+from .model import _advance, our_token
 from .play import RealGame, TreeAgent, atom_name, card_index, real_incr, tokenize
 from .random_opponent import RandomOpponent
-from .rollouts import _advance
 
 BET_SETS = ("fc", "fcpa", "bins")
 

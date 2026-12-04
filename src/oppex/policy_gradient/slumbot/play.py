@@ -414,7 +414,7 @@ def main() -> None:
                   help="with --full-rnr-p: games against Slumbot per (leaf, bucket pair, continuation)")
   ap.add_argument("--full-cache-dir", default=None,
                   help="with --full-rnr-p: preflop solve and leaf caches, shared across runs")
-  ap.add_argument("--full-games-per-call", type=int, default=4096,
+  ap.add_argument("--full-games-per-call", type=int, default=16384,
                   help="with --full-rnr-p: rollout games per batched call (more on a GPU)")
   ap.add_argument("--full-alt", choices=["cbv", "prof_cf"], default="cbv",
                   help="with --full-rnr-p: the gadget's alternative values, the CBV against our "

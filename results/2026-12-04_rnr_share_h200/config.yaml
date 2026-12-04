@@ -1,0 +1,167 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-04_rnr_share_h200
+question: How many full-range (safe) RNR hands per GPU-hour does one H200 play against LocalSlumbot when 1, 2 or 4 processes share it, with the C++ rollouts, and what would 100 000 hands cost?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving (oppex.policy_gradient.rnr_full.FullRNRResolver)
+  settings:
+    objective: p = 0.2, alt = CBV against our range at the blueprint, 8 buckets, 8 free / 16 known games per cell, 500 DCFR iterations, depth 4, 16384 games per rollout call
+    sharing: N independent processes on one GPU, phases one after the other; JAX preallocation off (XLA_PYTHON_CLIENT_PREALLOCATE=false)
+    caches: each phase starts from its own copy of the preflop cache of h200_altcbv_cpp_gpc16k_n100 (2026-12-03_rnr_cpp_rollouts_h200)
+code:
+  exact_commit: null
+  after_commit: d0c6d90
+  uncommitted: the changes listed in 2026-12-03_rnr_cpp_rollouts_h200, plus the 16384 games-per-call default in src/oppex/policy_gradient/rnr_full.py, slumbot/play.py and slumbot/rnr_full_agent.py
+  how_known: md5 of every file under src/ and scripts/ and of csrc/slumbot_api/ on the cluster equal to the local files after the job (2026-12-04); git status in the local tree
+jobs:
+- id: 12149057
+  name: rnr_full_share100_h200
+  submit: 2026-12-04T10:32:25
+  start: 2026-12-04T10:32:26
+  end: 2026-12-04T10:53:40
+  tasks: 1
+  state: COMPLETED (every process exited 0)
+  partition: h200fast (h01, NVIDIA H200 NVL)
+  time_limit: 02:00:00
+  cpus_per_task: 16
+  mem: 48G
+  gpus: 1
+  elapsed_per_phase: N=1 4 min 42 s, N=2 6 min 25 s, N=4 10 min 6 s
+  peak_rss: 12.8 GiB (sacct MaxRSS of the batch step)
+variants:
+- name: n1
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 100 --seed {seed} --full-rnr-p 0.2 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n1 --out checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n1_s{seed}.jsonl
+  processes: 1, started together on one GPU, OMP_NUM_THREADS = SLUMBOT_THREADS = 16
+  seeds: [2000]
+  hands_per_seed: 100 (50 duplicate pairs)
+  total_hands: 100
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n1
+    full_free_games: 8
+    full_games_per_call: 16384
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 100
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n1_s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: '{seed}'
+    seed_rule: null (unused)
+    trace_refusals: false
+- name: n2
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 100 --seed {seed} --full-rnr-p 0.2 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n2 --out checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n2_s{seed}.jsonl
+  processes: 2, started together on one GPU, OMP_NUM_THREADS = SLUMBOT_THREADS = 8
+  seeds: [2000, 2001]
+  hands_per_seed: 100 (50 duplicate pairs)
+  total_hands: 200
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n2
+    full_free_games: 8
+    full_games_per_call: 16384
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 100
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n2_s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: '{seed}'
+    seed_rule: null (unused)
+    trace_refusals: false
+- name: n4
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 100 --seed {seed} --full-rnr-p 0.2 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n4 --out checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n4_s{seed}.jsonl
+  processes: 4, started together on one GPU, OMP_NUM_THREADS = SLUMBOT_THREADS = 4
+  seeds: [2000, 2001, 2002, 2003]
+  hands_per_seed: 100 (50 duplicate pairs)
+  total_hands: 400
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n4
+    full_free_games: 8
+    full_games_per_call: 16384
+    full_known_games: 16
+    full_rnr_p: 0.2
+    hands: 100
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full_share100/n4_s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: false
+    seed: '{seed}'
+    seed_rule: null (unused)
+    trace_refusals: false
+runtime:
+  wall_time: 21 min 14 s
+  compute: 0.35 H200 GPU-hours
+  hardware: one NVIDIA H200 NVL, 16 CPUs, 48G (h01)
+  how_known: sacct; phase times printed by the job; per-solve timings in each hand's record; GPU use from nvidia-smi every 5 s
+evaluation: timing only; 100-400 hands cannot measure winnings
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-04_rnr_share_h200/pool.py); its output is pool_output.txt
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full_share100/
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/share100_n{1,2,4}/
+  - <cluster job logs>/rnr_full_share100_h200_12149057.out
+  local: []

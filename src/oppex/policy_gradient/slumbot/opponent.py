@@ -21,9 +21,8 @@ import numpy as np
 from ...cfr.cards import HAND_INDEX
 from ...envs.betting import CALL
 from . import native
-from .model import SlumbotModel, our_token, slumbot_atom
+from .model import _KIND_TOKEN, SlumbotModel, _advance, our_token, slumbot_atom
 from .play import RealGame
-from .rollouts import _KIND_TOKEN, _advance
 
 _VISIBLE = (0, 3, 4, 5)
 
