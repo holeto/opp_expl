@@ -71,6 +71,14 @@ These commands are in `scripts/` rather than `scripts/policy_gradient/`.
 | `2026-12-03_rnr_padded_cfr_h200` | full-range RNR vs LocalSlumbot, p = 0.2, H200, 100 hands: CFR and CBV on padded trees that compile once per size, vs the same run before | solve time 7.1 s per hand (before 11.9 s): CFR 0.38 s per solve (3.01 s), CBV 0.09 s (1.33 s); 2 compiles each |
 | `2026-12-03_rnr_cpp_rollouts_h200` | the same run with the Slumbot leaf rollouts in multithreaded C++, 4096 and 16 384 games per rollout call | solve time 3.6 s per hand, 3.0 s at 16 384 (before 7.1 s); Slumbot rollouts 0.65 s per hand (3.98 s) |
 | `2026-12-04_rnr_share_h200` | full-range RNR vs LocalSlumbot, p = 0.2, C++ rollouts: 1, 2 and 4 processes sharing one H200 (100 hands each) | 1277, 1870 and 2376 hands per GPU-hour; 100 000 hands about 39 GPU-hours |
+| `2026-12-04_rnr_full100k_p0.2` | full-range (safe) RNR vs LocalSlumbot, p = 0.2, 100 000 hands on base-fix's deals, solves saved | +199 ± 153 mbb/hand (raw), 2495 ± 224 below base-fix (paired by deal); 51 GPU-hours |
+| `2026-12-07_rnr_full100k_p1` | full-range RNR vs LocalSlumbot, p = 1 (best response to Slumbot's model by the full-range method), same 100 000 deals, solves saved | +2146 ± 223 mbb/hand (raw); paired by deal 548 ± 255 below base-fix, 1947 ± 225 above p = 0.2 |
+| `2026-12-08_dlbr_full_p0.2_10k` | DLBR (base-fix's re-solver with the agent as exact model above 1% of its mass) against the full-range RNR agent at p = 0.2, env match, 10 000 duplicate hands | exploiter +6310 ± 945 mbb/hand (raw; duplicate ± 831), std 48.2 BB/hand |
+| `2026-12-09_dlbr_full_p1_10k` | DLBR against the full-range RNR agent at p = 1, same 10 000 duplicate hands as the p = 0.2 DLBR run | exploiter +33 941 ± 2366 mbb/hand (raw), std 120.7 BB/hand; 27 631 ± 2299 more than against p = 0.2 (paired by deal) |
+| `2026-12-10_rnr_full100k_p0` | full-range safe re-solving vs LocalSlumbot, p = 0 (no model), same 100 000 deals, solves saved | −723 ± 126 mbb/hand (raw); paired by deal 922 ± 169 below p = 0.2, 2869 ± 235 below p = 1 |
+| `2026-12-11_dlbr_full_p0_10k` | DLBR against the full-range agent at p = 0, same 10 000 duplicate hands as the p = 0.2 and p = 1 DLBR runs | exploiter +3603 ± 835 mbb/hand (raw); paired by deal 2707 ± 1011 less than against p = 0.2 |
+| `2026-12-11_rnr_full100k_p0.5` | full-range RNR vs LocalSlumbot, p = 0.5, same 100 000 deals, solves saved | +386 ± 162 mbb/hand (raw); paired by deal 187 ± 174 above p = 0.2, 1760 ± 234 below p = 1 |
+| `2026-12-13_dlbr_full_p0.5_10k` | DLBR against the full-range RNR agent at p = 0.5, same 10 000 duplicate hands as the other DLBR runs | exploiter +7450 ± 972 mbb/hand (raw); paired by deal 1140 ± 1020 more than against p = 0.2, 3847 ± 1030 more than against p = 0 |
 
 ## Seeds
 

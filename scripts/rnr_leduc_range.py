@@ -8,7 +8,9 @@ B, CBV alternative values), with every solve and every CBV done by the padded,
 compiled solver instead of the numpy PSCFR. After a short budget the strategies
 must agree infoset by infoset. At the full budget free-running solves drift
 apart in rounding, so the metrics are compared instead, with the ones that
-``results/2026-11-26_rnr_leduc_public`` logged.
+``results/2026-11-26_rnr_leduc_public`` logged. At p = 0 and p = 1 the solver
+skips the branch with weight 0; the short-budget walk is also run without
+that shortcut, and our strategy must be bit-identical.
 
 **Play.** We play hands against the chump (always check or call) as in HUNL: one
 solve at our first decision of each round, with nothing reused between hands.
@@ -160,10 +162,10 @@ class Solver:
   """The depth-limited RNR of one seat, solved by the padded range solver."""
 
   def __init__(self, game: Leduc, pub: Public, model: dict, i: int, p: float, root_iters: int,
-               iters: int, scheme: dict, dtype=jnp.float64):
+               iters: int, scheme: dict, dtype=jnp.float64, shortcut: bool = True):
     self.pub, self.full, self.i, self.o, self.p = pub, pub.pg, i, 1 - i, p
     self.pm, self.root_iters, self.iters, self.dtype = pub.model(model), root_iters, iters, dtype
-    self.scheme = scheme
+    self.scheme = dict(scheme, shortcut=shortcut)
     full = game.full
     self.rank_of = {full.keys[n][q]: game.describe(n, q)[1] for n in range(full.n_nodes)
                     if full.kind[n] == H.DECISION for q in (0, 1)}
@@ -281,7 +283,7 @@ def reproduce(args):
   model = {k: np.maximum(v, 0.0) / np.maximum(v, 0.0).sum() for k, v in model.items()}
   pm = pub.model(model)
   dtype = jnp.float32 if args.float32 else jnp.float64
-  make = lambda i, p, a, b: Solver(game, pub, model, i, p, a, b, SCHEME, dtype)
+  make = lambda i, p, a, b, cut=True: Solver(game, pub, model, i, p, a, b, SCHEME, dtype, cut)
 
   n = args.short_iters
   print(f"Leduc RNR walk (B+cbv), {args.model} model, {np.dtype(dtype).name}: range solver vs "
@@ -306,9 +308,15 @@ def reproduce(args):
               continue
           gap = max(gap, float(d))
       worst = max(worst, gap)
+      same = ""
+      if p in (0.0, 1.0):
+        both = make(i, p, n, n, False).walk()
+        exact = all(np.array_equal(both[r], new[r]) for r in new)
+        same = f"; shortcut vs both branches: {'bit-identical' if exact else 'DIFFERENT'}"
+        assert exact, "the p = 0 / 1 shortcut changes our strategy"
       print(f"  p {p:<4} seat {i}: largest strategy difference {gap:.1e}, |dF| "
-            f"{abs(F(new) - F_old):.1e}" + (f", besides {tied} tied infoset(s)" if tied else ""),
-            flush=True)
+            f"{abs(F(new) - F_old):.1e}" + (f", besides {tied} tied infoset(s)" if tied else "")
+            + same, flush=True)
   if not args.float32:
     assert worst < 1e-9, "the range solver does not reproduce the PSCFR walk"
   if args.no_full:

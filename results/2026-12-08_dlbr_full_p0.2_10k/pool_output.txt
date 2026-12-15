@@ -1,0 +1,37 @@
+hands: 10000 (seeds short of 125: none)
+
+1. the exploiter's winnings (mbb/hand, raw, ±95%)
+  n=10000   +6310 ±  945 (std 48.19 BB/hand) | duplicate 4960 pairs  +6324 ±  831, seat corr -0.24
+  exploiter as SB:  +7599 ± 1497 (std 54.22)
+  exploiter as BB:  +5001 ± 1145 (std 41.13)
+
+2. variance
+  first  10 hands of every seed:   800 hands   +6974 ± 3343
+  first  26 hands of every seed:  2080 hands   +6508 ± 2093
+  first  50 hands of every seed:  4000 hands   +6719 ± 1505
+  first  76 hands of every seed:  6080 hands   +6193 ± 1209
+  first 100 hands of every seed:  8000 hands   +6102 ± 1074
+  first 125 hands of every seed: 10000 hands   +6310 ±  945
+  |payoff| (BB): median 4.0, 90% 48.0, 99% 200.0, max 200; full stacks (200 BB) 480 hands
+  top 1% of hands carry 10% of sum |payoff|
+  hands for ± 1000 mbb/hand at this std: 8,922
+  hands for ± 500 mbb/hand at this std: 35,688
+  hands for ± 200 mbb/hand at this std: 223,048
+
+3. play logs
+  seeds ending with 'done': 80 of 80; Traceback/Error lines: 0
+  requeued partial logs: 0
+
+4. solves (per hand)
+  agent: 19.1 solves, 2.07 played, 8.7 from the preflop cache
+  agent solves by street (total): preflop 87443, flop 76127, turn 22045, river 5876
+  agent solve time (s/hand, new solves): known_reach 1.13, free_leaves 6.52, known_leaves 0.90, alt 0.56, cfr 8.12, total 18.02
+  exploiter: 1.92 solves, 35.3 s; wall time per hand 38.3 s (the agent's solves made inside the exploiter's model calls are in both)
+  agent solves per hand: median 16, 99% 90, max 162
+
+5. the agent's model of Slumbot gives probability 0 to an observed step
+  summed over the agent's solves: 234399 (each solve counts the failures on its path)
+  on the played line: 5208 distinct steps in 3376 of 10000 hands
+
+6. deep agent nodes below min_mass (0.01), played as the blueprint
+  94 nodes per hand; largest agent mass at such a node 0.0100; per hand, the masses at the first such node of each line, summed over lines and exploiter solves (may exceed 1): mean 0.080, max 0.803

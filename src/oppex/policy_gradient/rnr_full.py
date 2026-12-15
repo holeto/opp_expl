@@ -26,6 +26,11 @@ subgames share leaves) and preflop ones on disk. A preflop solve depends only on
 there are themselves functions of the public history, so the whole solve is
 cached on disk and reused in every later hand.
 
+**p = 0 and p = 1** build only the branch with weight > 0: at p = 0 no model
+belief, model reach or known leaf tables; at p = 1 no free leaf tables and no
+alternative values (the gate is closed). The solver skips the other traversal
+(``rnr_range_cfr``), and our strategy is the same as with both branches built.
+
 **Simplifications of this first version** (for the speed measurements):
 - **alt** (``alt_kind="cbv"``, the default) is the opponent's per-unit best
   response against our range playing the blueprint (continuation 0 at leaves)
@@ -49,8 +54,10 @@ cached on disk and reused in every later hand.
 
 from __future__ import annotations
 
+import errno
 import os
 import pickle
+import socket
 import time
 import zlib
 from types import SimpleNamespace
@@ -68,6 +75,36 @@ from ..cfr.subgame import build_subgame, replay_betting
 from .blueprint import N_TRANSFORMS, PLURIBUS_FACTOR, bias_multipliers
 from .leaf_values import bucket_hands
 from .resolving import FreeLeafRollouts, OpponentModel, _fold, compatible, subgame_reach
+
+
+# ── Shared cache files ───────────────────────────────────────────────────────
+
+
+def _read_cache(path, tries: int = 5):
+  # The pickled object at `path`, or None if there is none. Other processes
+  # replace these files, and on a network file system a file being replaced can
+  # be missing for a moment, so a file that vanishes before it is read is tried
+  # again.
+  for _ in range(tries):
+    if not os.path.exists(path):
+      return None
+    try:
+      with open(path, "rb") as f:
+        return pickle.load(f)
+    except OSError as e:
+      if e.errno not in (errno.ENOENT, errno.ESTALE):
+        raise
+      time.sleep(0.2)
+  return None
+
+
+def _write_cache(path, obj) -> None:
+  # Written aside and moved, so no reader sees a partial file. The host is in
+  # the name because processes on two nodes can have the same pid.
+  tmp = f"{path}.{socket.gethostname()}.{os.getpid()}.tmp"
+  with open(tmp, "wb") as f:
+    pickle.dump(obj, f)
+  os.replace(tmp, path)
 
 T = N_TRANSFORMS
 
@@ -140,6 +177,9 @@ class FullRNRResolver:
   def _real_key(self, history) -> tuple:
     # The real strings the model conditions on, for the part of `history` they cover.
     m = self.model
+    # No model at p = 0, and no real strings outside play against Slumbot.
+    if m is None or not hasattr(m, "_real_path"):
+      return ()
     n = min(len(m._real_path), len(history))
     return tuple(m._real_strings[:n]) if tuple(m._real_path[:n]) == tuple(history[:n]) else ()
 
@@ -178,11 +218,8 @@ class FullRNRResolver:
 
   def _disk(self, kind) -> dict:
     if kind not in self._disk_leaves:
-      path, d = self._leaf_file(kind), {}
-      if path and os.path.exists(path):
-        with open(path, "rb") as f:
-          d = pickle.load(f)
-      self._disk_leaves[kind] = d
+      path = self._leaf_file(kind)
+      self._disk_leaves[kind] = (_read_cache(path) if path else None) or {}
     return self._disk_leaves[kind]
 
   def _save_disk(self, kind) -> None:
@@ -190,16 +227,13 @@ class FullRNRResolver:
     if not path:
       return
     d = self._disk(kind)
-    if os.path.exists(path):
-      with open(path, "rb") as f:
-        d.update({k: v for k, v in pickle.load(f).items() if k not in d})
-    tmp = f"{path}.{os.getpid()}.tmp"
-    with open(tmp, "wb") as f:
-      pickle.dump(d, f)
-    os.replace(tmp, path)
+    d.update({k: v for k, v in (_read_cache(path) or {}).items() if k not in d})
+    _write_cache(path, d)
 
-  def _leaf_tables(self, tree, board, bucket, r_term_k, real) -> tuple:
+  def _leaf_tables(self, tree, board, bucket, r_term_k, real, kinds=("free", "known")) -> tuple:
     # Free (L, T, T, K, K) and known tables, chips to seat 0, with cache stats.
+    # A kind not in ``kinds`` is left at zero and neither read from nor
+    # written to the cache.
     leaves = list(tree.leaves)
     K, seat = self.K, self.seat
     free = np.zeros((len(leaves), T, T, K, K), np.float32)
@@ -212,6 +246,8 @@ class FullRNRResolver:
       kf = ("free", seat, path, tuple(board))
       kk = ("known", seat, path, tuple(board), real)
       for key, arr, todo in ((kf, free, todo_f), (kk, known, todo_k)):
+        if key[0] not in kinds:
+          continue
         store = self._disk(key[0]) if not board else self._mem_leaves
         if self.leaf_cache and key in store:
           arr[i] = store[key]
@@ -262,9 +298,10 @@ class FullRNRResolver:
         known[i] = tabs[i]
         (self._disk("known") if not board else self._mem_leaves)[key] = tabs[i]
     t2 = time.time()
-    if not board and (todo_f or todo_k) and self.leaf_cache:
-      for kind in ("free", "known"):
-        self._save_disk(kind)
+    if not board and self.leaf_cache:
+      for kind, todo in (("free", todo_f), ("known", todo_k)):
+        if todo:
+          self._save_disk(kind)
     stats.update(t_free_leaves=t1 - t0, t_known_leaves=t2 - t1)
 
     # BucketedValues axes: (leaf, t seat 0, t seat 1, bucket seat 0, bucket seat 1).
@@ -371,13 +408,18 @@ class FullRNRResolver:
     t1 = time.time()
     r_ours = self._r_ours(history, board)
     real = self._real_key(history)
-    r_k, failed = self.model.belief(self.rules, history, [], board, self.seat)
-    _, r_term_k, pi_k = subgame_reach(tree, r_k, self.model, [], board, self.seat)
-    sig_k = np.full((len(tree.nodes), N_HANDS, tree.n_actions), 1.0 / tree.n_actions)
-    for i, pi in pi_k.items():
-      sig_k[i] = pi
+    # A branch with weight 0 is not built: the solver never reads it.
+    kinds = tuple(k for k, on in (("free", self.p < 1.0), ("known", self.p > 0.0)) if on)
+    sig_k = np.zeros((len(tree.nodes), N_HANDS, tree.n_actions))
+    r_k, r_term_k, failed = np.zeros(N_HANDS), None, []
+    if "known" in kinds:
+      r_k, failed = self.model.belief(self.rules, history, [], board, self.seat)
+      _, r_term_k, pi_k = subgame_reach(tree, r_k, self.model, [], board, self.seat)
+      sig_k[:] = 1.0 / tree.n_actions
+      for i, pi in pi_k.items():
+        sig_k[i] = pi
     t2 = time.time()
-    free, known, stats = self._leaf_tables(tree, board, bucket, r_term_k, real)
+    free, known, stats = self._leaf_tables(tree, board, bucket, r_term_k, real, kinds)
     t3 = time.time()
     b = jnp.asarray(bucket)
     fv = BucketedValues(jnp.asarray(free), b)
@@ -387,7 +429,7 @@ class FullRNRResolver:
     o = 1 - self.seat
     opp_acted = any(int(bs.cur_player) == o for bs, _ in replay_betting(self.rules, history)[:-1])
     alt, alt_used = None, "none"
-    if not opp_acted:
+    if not opp_acted or "free" not in kinds:
       alt = np.full(N_HANDS, -np.inf)
     elif self.alt_kind == "prof_cf":
       alt = self._prof_cf(history, board, bucket, r_ours, stats)
@@ -423,9 +465,12 @@ class FullRNRResolver:
     t0 = time.time()
     history, board = tuple(int(a) for a in history), [int(c) for c in board]
     path = self._solve_key(history, board)
-    if path and os.path.exists(path):
-      with open(path, "rb") as f:
-        sol = pickle.load(f)
+    sol = _read_cache(path) if path else None
+    if sol is not None:
+      # The file name has no p: a cache copied from a run with another p
+      # must not be replayed.
+      if sol["stats"].get("rnr_p", self.p) != self.p:
+        raise ValueError(f"{path} was solved with p = {sol['stats']['rnr_p']}, not {self.p}")
       sol["stats"] = dict(sol["stats"], cached=True, t_total=time.time() - t0)
       return sol
     g = self.build_game(history, board)
@@ -445,10 +490,7 @@ class FullRNRResolver:
            "alt": np.asarray(g["alt"], np.float32),
            "tau_cf": np.asarray(rs.tau_cf, np.float32)}
     if path:
-      tmp = f"{path}.{os.getpid()}.tmp"
-      with open(tmp, "wb") as f:
-        pickle.dump(sol, f)
-      os.replace(tmp, path)
+      _write_cache(path, sol)
     return sol
 
   def objective(self, g: dict, rows: dict, tau) -> dict:
@@ -466,7 +508,6 @@ class FullRNRResolver:
     tree, game, seat = g["tree"], g["game"], self.seat
     o = 1 - seat
     n, H, A, L = len(tree.nodes), N_HANDS, tree.n_actions, len(tree.leaves)
-    players = np.array([nd.player for nd in tree.nodes])
     sigma = np.full((n, H, A), 1.0 / A, np.float32)
     for i, nd in enumerate(tree.nodes):
       if nd.player == seat:
@@ -477,36 +518,49 @@ class FullRNRResolver:
     tau2[seat] = np.asarray(tau, np.float32)
     tau2[o, ..., 0] = 1.0
     tau2 = jnp.asarray(tau2)
-    r_ours, r_k = np.asarray(game.r_ours, np.float64), np.asarray(game.r_k, np.float64)
-    ones = np.ones(H)
+    r_ours, ones = np.asarray(game.r_ours, np.float64), np.ones(H)
 
-    # Against the model.
+    # Against the model (not built at p = 0).
+    v_known = w_known = None
+    if self.p > 0.0:
+      v_known, w_known = self._objective_known(tree, game, sigma, tau2)
+
+    # Against the free opponent behind the gadget (not built at p = 1).
+    v_free = None
+    mass = MASK_NP @ r_ours
+    w_free = float(mass.sum())
+    term = cbv = np.zeros(0)
+    if self.p < 1.0:
+      rr = (r_ours, ones) if seat == 0 else (ones, r_ours)
+      cbv = np.asarray(best_response(tree, jnp.asarray(sigma), o, game.ev, H,
+                                     leaf_values=game.free_leaves if L else None,
+                                     leaf_tau=tau2 if L else None, per_hand=True,
+                                     root_reach=tuple(jnp.asarray(r, jnp.float32) for r in rr))[0],
+                       np.float64)
+      alt = np.asarray(game.alt, np.float64)
+      term = np.where(np.isfinite(alt), alt * mass, -np.inf)
+      v_free = -float(np.maximum(cbv, term).sum())
+
+    p, bb = self.p, float(self.rules.big_blind)
+    F = (p * v_known if p > 0 else 0.0) + ((1 - p) * v_free if p < 1 else 0.0)
+    wF = (p * w_known if p > 0 else 0.0) + ((1 - p) * w_free if p < 1 else 0.0)
+    per_bb = lambda v, w: None if v is None else v / w / bb
+    return {"F": F, "known": v_known, "free": v_free, "F_bb": F / wF / bb,
+            "known_bb": per_bb(v_known, w_known), "free_bb": per_bb(v_free, w_free),
+            "terminate": float((term > cbv).mean()) if cbv.size else None}
+
+  def _objective_known(self, tree, game, sigma, tau2) -> tuple:
+    # Our value against the model and the hand pairs' weight, in chips.
+    seat = self.seat
+    players = np.array([nd.player for nd in tree.nodes])
+    r_ours, r_k = np.asarray(game.r_ours, np.float64), np.asarray(game.r_k, np.float64)
+    L = len(tree.leaves)
     sig_k = jnp.where(jnp.asarray(players != seat)[:, None, None], game.sigma_k,
                       jnp.asarray(sigma))
     roots = (game.r_ours, game.r_k) if seat == 0 else (game.r_k, game.r_ours)
     tk = _traverse(tree, sig_k, game.ev, *roots, Leaves(game.known_leaves, tau2) if L else None)
     cfv = np.asarray((tk.cfv0 if seat == 0 else tk.cfv1)[tree.root], np.float64)
-    v_known = float(r_ours @ cfv)
-
-    # Against the free opponent behind the gadget.
-    rr = (r_ours, ones) if seat == 0 else (ones, r_ours)
-    cbv = np.asarray(best_response(tree, jnp.asarray(sigma), o, game.ev, H,
-                                   leaf_values=game.free_leaves if L else None,
-                                   leaf_tau=tau2 if L else None, per_hand=True,
-                                   root_reach=tuple(jnp.asarray(r, jnp.float32) for r in rr))[0],
-                     np.float64)
-    alt = np.asarray(game.alt, np.float64)
-    mass = MASK_NP @ r_ours
-    term = np.where(np.isfinite(alt), alt * mass, -np.inf)
-    v_free = -float(np.maximum(cbv, term).sum())
-
-    p, bb = self.p, float(self.rules.big_blind)
-    w_known, w_free = float(r_ours @ (MASK_NP @ r_k)), float(mass.sum())
-    F = p * v_known + (1 - p) * v_free
-    return {"F": F, "known": v_known, "free": v_free,
-            "F_bb": F / (p * w_known + (1 - p) * w_free) / bb,
-            "known_bb": v_known / w_known / bb, "free_bb": v_free / w_free / bb,
-            "terminate": float((term > cbv).mean())}
+    return float(r_ours @ cfv), float(r_ours @ (MASK_NP @ r_k))
 
   def probs(self, history, board, n_actions: int) -> tuple[np.ndarray, bool]:
     """Our env-atom probabilities after ``history``, and whether we re-solved."""

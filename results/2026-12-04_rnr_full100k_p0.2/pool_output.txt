@@ -1,0 +1,44 @@
+hands: 100000 (seeds short of 250: none); base-fix 100000
+deals, seats or Slumbot types differing from base-fix: 0 of 100000
+
+1. winnings (mbb/hand, raw, ±95%)
+  p = 0.2: n=100000    +199 ±  153 (std 24.63 BB/hand) | duplicate 50000 pairs   +199 ±  137, seat corr -0.21 | SB   +258 ±  175  BB   +140 ±  250 | lost 0, +0 BB in total
+ base-fix: n=100000   +2694 ±  210 (std 33.81 BB/hand) | duplicate 50000 pairs  +2694 ±  194, seat corr -0.14 | SB  +3208 ±  277  BB  +2180 ±  315 | lost 4, -309 BB in total
+
+2. p = 0.2 minus base-fix, paired by deal
+  per hand: n=100000  -2495 ±  224  sd 36.09 BB  corr +0.27
+  per duplicate pair:  -2495 ±  224
+  as SB:  -2951 ±  293
+  as BB:  -2040 ±  338
+  identical action strings: 9231 of 100000 (9.2%)
+
+3. per-seed check lines, summed
+  hands: 100000
+  lost: 0
+  desyncs: 0
+  string mismatches: 0
+  Slumbot steps: 286154
+  zero-probability: 0
+  called without solving: 0
+  model refusals: 0
+  model desyncs: 0
+  real string lost: 0
+  rollout refusals: 157
+  rollout desyncs: 0
+  bets exact: 92.8% (mean over seeds), largest gap 0.49 pot
+  local Slumbot: 286154 moves, 0 refused
+  seeds with rollout refusals: 24, largest (seed, count) (2005, 8)
+
+4. solves
+  decisions 258137, solves 219165 (2.19 per hand), from the preflop solve cache 95480
+  solve time per hand and process (s), new solves: setup 0.29, known_reach 2.35, free_leaves 2.52, known_leaves 0.79, alt 0.09, cfr 1.04; total 7.07
+  preflop:     16 new solves, mean 1.23 s, 7 nodes, 3 leaves, leaf-table cache hits 0.0%
+     flop:  62580 new solves, mean 6.87 s, 101 nodes, 240 leaves, leaf-table cache hits 0.0%
+     turn:  37687 new solves, mean 5.13 s, 83 nodes, 163 leaves, leaf-table cache hits 0.0%
+    river:  23402 new solves, mean 3.64 s, 68 nodes, 65 leaves, leaf-table cache hits 0.0%
+  alt used: {'none': 50000, 'cbv': 169165}; model failures: 0
+
+5. saved solves: 95055 files for 95055 hands with a solve (4945 hands without one), 55.1 GiB
+
+6. partial logs of requeued tasks (not pooled)
+  20 partial logs, 1145 hands, replayed in the pooled logs; identical action strings 924 of 1145 (80.7%)

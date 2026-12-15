@@ -1,0 +1,85 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-09_dlbr_full_p1_10k
+question: Is the full-range RNR agent at p = 1 (the best response to Slumbot's model, the agent of 2026-12-07_rnr_full100k_p1) more exploitable than the p = 0.2 agent? DLBR against it on the deals of 2026-12-08_dlbr_full_p0.2_10k, paired by deal.
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: the full-range RNR agent at p = 1 (the exploited player); the exploiter is DLBR
+agent:
+  type: DLBR exploiter (oppex.policy_gradient.resolving.Resolver with opponent model oppex.policy_gradient.full_rnr_oracle.AgentModel) against the full-range RNR agent (oppex.policy_gradient.rnr_full.FullRNRResolver, queried through FullRNROracle)
+  settings:
+    match: as 2026-12-08_dlbr_full_p0.2_10k (env match in the blueprint's abstraction, duplicate deals with seats swapped and shared uniforms); the same seeds, so the same deals, seats and uniforms (checked by pool.py)
+    exploited_agent: the p = 1 run's settings (p = 1, so the free branch, free leaves and alternative values are skipped; 8 buckets, 16 Slumbot games per cell, 16384 games per rollout call, 500 DCFR iterations, depth 4, padded trees, C++ Slumbot rollouts with real chips); its model of the opponent is Slumbot's (SlumbotModel), fed the abstract history; agent seed 2000 in every task; one preflop solve and leaf cache shared by all tasks, started empty
+    agent_as_model: as 2026-12-08_dlbr_full_p0.2_10k (exact above min_mass = 0.01 of the agent's mass, the blueprint below)
+    exploiter: base-fix's re-solver (depth 4, 500 iterations, 128 rollouts per leaf and continuation, 4 biased blueprint continuations; Resolver defaults otherwise); its leaf rollouts play the agent as the blueprint
+    layout: 4 processes share one GPU and 16 CPUs (OMP_NUM_THREADS = SLUMBOT_THREADS = 4), JAX preallocation off, one seed per process
+    evaluation: raw winnings only, no AIVAT
+code:
+  after_commit: c0a73aa
+  uncommitted:
+  - src/oppex/policy_gradient/full_rnr_oracle.py (new)
+  - scripts/policy_gradient/dlbr_vs_agent.py (new)
+  - src/oppex/policy_gradient/rnr_full.py (the p = 0 / p = 1 shortcut; the _real_key guard for models without real strings)
+  - src/oppex/cfr/rnr_range_cfr.py (the p = 0 / p = 1 shortcut, used here)
+  how_known: md5 of every source file under src/, scripts/ and csrc/slumbot_api/ on the cluster equal to the local tree (2026-12-09); no source file on the cluster changed after 2026-12-07 15:00 (checked 2026-12-10), so the code is that of 2026-12-08_dlbr_full_p0.2_10k
+checks_before:
+- cluster smoke test, job 12173290 (p = 1, 4 seeds x 10 hands, H200), 0 errors; not pooled
+jobs:
+- id: 12173301
+  name: dlbr_full_h200
+  submit: 2026-12-09T21:36:47
+  start: 2026-12-09T21:40:08
+  end: 2026-12-10T10:46:04
+  tasks: 20 (array 0-19), all COMPLETED, no requeues
+  state: COMPLETED
+  partition: h200fast (h01, h02, h03; NVIDIA H200 NVL); one task ran at a time
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 24G
+  gpus: 1
+  array: task i, process k = 0..3 plays seed 3000 + 4 i + k, 125 hands
+  elapsed_per_task: "0 31:58, 1 30:31, 2 30:56, 3 29:48, 4 29:44, 5 30:50, 6 31:12, 7 31:07, 8 31:04, 9 31:39, 10 31:51, 11 30:23, 12 30:44, 13 29:08, 14 30:23, 15 30:43, 16 32:05, 17 31:59, 18 30:03, 19 30:43"
+  peak_rss: 8.2-9.0 GiB per task (sacct MaxRSS of the batch step)
+variants:
+- name: p1
+  command: dlbr_vs_agent.py play checkpoints/qmmd_hunl_560k --p 1 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --agent-seed 2000 --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/dlbr_env_p1_f8k16_seed2000 --min-mass 0.01 --hands 125 --seed {seed} --out checkpoints/qmmd_hunl_560k/local/dlbr_full_p1/s{seed}.jsonl
+  seeds: 3000-3079
+  hands_per_seed: 125 (62 duplicate pairs and one unpaired hand)
+  total_hands: 10000
+  resolved_args:
+    what: play
+    run_dir: checkpoints/qmmd_hunl_560k
+    p: 1.0
+    full_buckets: 8
+    full_free_games: 8 (unused at p = 1)
+    full_known_games: 16
+    full_games_per_call: 16384
+    cfr_iters: 500
+    depth: 4
+    agent_seed: 2000
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/dlbr_env_p1_f8k16_seed2000
+    exploiter_depth: 4
+    exploiter_iters: 500
+    leaf_games: 128
+    min_mass: 0.01
+    hands: 125
+    seed: '{seed}'
+    no_duplicate: false
+    out: checkpoints/qmmd_hunl_560k/local/dlbr_full_p1/s{seed}.jsonl
+runtime:
+  wall_time: 13 h 6 min (first start 2026-12-09 21:40, last end 2026-12-10 10:46); one task at a time, with gaps between some tasks (queue)
+  compute: 10.3 H200 GPU-hours
+  per_task: 29-32 min for 500 hands (4 processes)
+  throughput: 973 hands per GPU-hour; 14.4 s per hand and process (p = 0.2 DLBR on A100s made 361, 38.3 s)
+  solve_time: per hand, exploiter solves 14.0 s, agent solves 2.2 s (the agent's solves inside the exploiter's model calls count in both)
+  hardware: NVIDIA H200 NVL (h01, h02, h03), 16 CPUs and 24G per task
+  how_known: sacct (start, end, elapsed, node list, MaxRSS); per-hand timings in the records (pool.py)
+evaluation: raw winnings of the exploiter; no AIVAT
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-09_dlbr_full_p1_10k/pool.py), under 1 min; its output is pool_output.txt
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/dlbr_full_p1/s{3000-3079}.{jsonl,err} (per-hand records and play logs, 52 MB)
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/dlbr_env_p1_f8k16_seed2000/ (the agent's preflop solves and leaf tables, 141 MB)
+  - <cluster job logs>/dlbr_full_h200_12173301_<task>.out
+  - checkpoints/qmmd_hunl_560k/local/dlbr_full_p0.2/s{3000-3079}.jsonl (the p = 0.2 DLBR run, for the paired comparison)
+  local: []

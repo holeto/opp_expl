@@ -1,0 +1,112 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-11_rnr_full100k_p0.5
+question: What does full-range RNR re-solving at p = 0.5 win against LocalSlumbot over 100 000 hands on base-fix's deals, and how do the winnings depend on p (0, 0.2, 0.5, 1)?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving (oppex.policy_gradient.rnr_full.FullRNRResolver, SlumbotFullRNRAgent)
+  settings:
+    objective: p = 0.5 on Slumbot's exact model, 0.5 on the Resolve gadget against a free opponent (variant B); alt = CBV against our range at the blueprint
+    leaves: bucket-pair tables, 8 equity buckets; 8 free games per (leaf, bucket pair, continuation pair), 16 games against Slumbot per (leaf, bucket pair, continuation); 16384 games per rollout call; Slumbot rollouts in C++
+    solver: 500 DCFR iterations, depth 4, padded trees
+    layout: 4 processes share one GPU and 16 CPUs (OMP_NUM_THREADS = SLUMBOT_THREADS = 4), JAX preallocation off; each process plays 2 seeds one after the other
+    caches: all tasks share one preflop solve and leaf cache, started empty
+    evaluation: raw winnings only, no AIVAT; each hand's played solves are saved (--save-solves) with our full-range strategy for later AIVAT / LBR / DLBR
+code:
+  after_commit: c0a73aa
+  uncommitted:
+  - src/oppex/cfr/rnr_range_cfr.py (the p = 0 / p = 1 shortcut; p = 0.5 takes the unchanged path)
+  - src/oppex/policy_gradient/rnr_full.py (the shortcut; the _real_key guard for models without real strings)
+  - scripts/rnr_leduc_range.py (the shortcut's Leduc check; not used by the run)
+  how_known: md5 of every local source file under src/, scripts/ and csrc/slumbot_api/ equal on the cluster, checked on 2026-12-11 and 2026-12-12 and, after the run, on 2026-12-13
+jobs:
+- id: 12184666
+  name: rnr_full100k_h200
+  submit: 2026-12-11T21:03:49
+  start: 2026-12-11T22:49:23
+  end: 2026-12-12T21:33
+  tasks: 50 (array 0-49); tasks 0-17 COMPLETED (36 000 hands; tasks 0 and 1 after one requeue by SLURM, cause not recorded), task 18 cancelled after 2 min, 19-49 cancelled before starting
+  state: CANCELLED by us, to move the rest to A100s; the array had been limited to one task at a time, not by us
+  partition: h200fast (h01, h02, h03; NVIDIA H200 NVL)
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 24G
+  gpus: 1
+  array: task i, process k = 0..3 plays seeds 2000 + 8 i + k + 4 m, m = 0..1, 250 hands each
+  elapsed_per_task: 46-50 min, task 13 1:09:18, task 0 25:33 (its first 4 seeds were finished before the requeue)
+  peak_rss: at most 17.3 GiB per task (sacct MaxRSS of the batch step)
+- id: 12189471
+  name: rnr_full100k_h200
+  submit: 2026-12-12T21:32:50
+  start: 2026-12-13T00:07:55
+  end: 2026-12-13T09:38:53
+  tasks: 32 (array 18-49, same seeds per task), all COMPLETED, no requeues (64 000 hands)
+  state: COMPLETED
+  partition: amdgpufast (g02, g03, g05, g06, g09, g10, g11, g12; NVIDIA A100)
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 24G
+  gpus: 1
+  elapsed_per_task: 1:11-1:23
+  peak_rss: 16.4-17.1 GiB per task (sacct MaxRSS of the batch step)
+variants:
+- name: p0.5
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 250 --seed {seed} --full-rnr-p 0.5 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p0.5_f8k16 --save-solves --out checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.5_f8k16/s{seed}.jsonl
+  seeds: 2000-2399
+  hands_per_seed: 250 (125 duplicate pairs)
+  total_hands: 100000
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p0.5_f8k16
+    full_free_games: 8
+    full_games_per_call: 16384
+    full_known_games: 16
+    full_rnr_p: 0.5
+    hands: 250
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.5_f8k16/s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: true
+    seed: '{seed}'
+    seed_rule: null (unused)
+    trace_refusals: false
+runtime:
+  wall_time: 34 h 50 min (first start 2026-12-11 22:49, last end 2026-12-13 09:38), including queueing
+  compute: 55.5 GPU-hours (14.7 on H200, of which 0.5 in requeued and cancelled attempts; 40.8 on A100)
+  throughput: 2540 hands per GPU-hour on H200, 1570 on A100 (completed attempts)
+  solve_time: 7.54 s per hand and process in new solves (setup 0.40, Slumbot reach 1.24, free leaf rollouts 3.52, Slumbot leaf rollouts 0.84, alt 0.13, CFR 1.41); mixed H200 and A100
+  hardware: NVIDIA H200 NVL (tasks 0-17) and NVIDIA A100 (tasks 18-49), 16 CPUs and 24G per task
+  how_known: sacct (with -D for the requeued attempts); per-solve timings in each hand's record (pool.py)
+evaluation: raw winnings; no AIVAT (load_hand_solves does not read full-range solves yet)
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-11_rnr_full100k_p0.5/pool.py); its output is pool_output.txt. The partial logs of requeued and cancelled attempts (12 files, 275 hands) are not pooled; their seeds were replayed from hand 0
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.5_f8k16/s{2000-2399}.{jsonl,err} (per-hand records and play logs)
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.5_f8k16/s{seed}.solves/hand_<n>.npz (saved solves, 95 053 files, 49.1 GiB)
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.5_f8k16/s{2004-2011}.*.requeue1, s{2144-2147}.*.requeue0 (partial logs)
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p0.5_f8k16/ (preflop solves and leaf tables, 39 MB)
+  - <cluster job logs>/rnr_full100k_h200_{12184666,12189471}_<task>.out
+  - checkpoints/qmmd_hunl_560k/local/variants100k_base_fix_s{2000-2399}.jsonl (base-fix, for the paired comparison)
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p{0,0.2,1}_f8k16/s{2000-2399}.jsonl (for the paired comparisons)
+  local: []

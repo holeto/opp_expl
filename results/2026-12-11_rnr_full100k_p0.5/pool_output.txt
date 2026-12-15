@@ -1,0 +1,62 @@
+hands: 100000 (seeds short of 250: none); base-fix 100000
+deals, seats or Slumbot types differing from base-fix: 0 of 100000
+
+1. winnings (mbb/hand, raw, ±95%)
+  p = 0.5: n=100000    +386 ±  162 (std 26.11 BB/hand) | duplicate 50000 pairs   +386 ±  147, seat corr -0.18 | SB   +619 ±  192  BB   +153 ±  261 | lost 2, +0 BB in total
+ base-fix: n=100000   +2694 ±  210 (std 33.81 BB/hand) | duplicate 50000 pairs  +2694 ±  194, seat corr -0.14 | SB  +3208 ±  277  BB  +2180 ±  315 | lost 4, -309 BB in total
+
+2. p = 0.5 minus base-fix, paired by deal
+  per hand: n=100000  -2308 ±  226  sd 36.54 BB  corr +0.28
+  per duplicate pair:  -2308 ±  228
+  as SB:  -2589 ±  297
+  as BB:  -2027 ±  342
+  identical action strings: 10596 of 100000 (10.6%)
+
+2b. p = 0.5 minus p = 0, paired by deal (0 deals differ)
+  per hand: n=100000  +1110 ±  174  sd 28.15 BB  corr +0.28
+  as SB:  +1189 ±  226
+  as BB:  +1030 ±  266
+  identical action strings: 13834 of 100000 (13.8%)
+
+2b. p = 0.5 minus p = 0.2, paired by deal (0 deals differ)
+  per hand: n=100000   +187 ±  174  sd 28.03 BB  corr +0.39
+  as SB:   +361 ±  207
+  as BB:    +13 ±  279
+  identical action strings: 22958 of 100000 (23.0%)
+
+2b. p = 0.5 minus p = 1, paired by deal (0 deals differ)
+  per hand: n=100000  -1760 ±  234  sd 37.75 BB  corr +0.29
+  as SB:  -2103 ±  294
+  as BB:  -1417 ±  364
+  identical action strings: 13415 of 100000 (13.4%)
+
+3. per-seed check lines, summed
+  hands: 100000
+  lost: 2
+  desyncs: 0
+  string mismatches: 0
+  Slumbot steps: 304183
+  zero-probability: 0
+  called without solving: 0
+  model refusals: 0
+  model desyncs: 0
+  real string lost: 0
+  rollout refusals: 204
+  rollout desyncs: 0
+  bets exact: 88.0% (mean over seeds), largest gap 0.49 pot
+  local Slumbot: 304195 moves, 0 refused
+  seeds with rollout refusals: 29, largest (seed, count) (2016, 16)
+
+4. solves
+  decisions 250684, solves 214780 (2.15 per hand), from the preflop solve cache 95564
+  solve time per hand and process (s), new solves: setup 0.40, known_reach 1.24, free_leaves 3.52, known_leaves 0.84, alt 0.13, cfr 1.41; total 7.54
+  preflop:     22 new solves, mean 8.87 s, 40 nodes, 114 leaves, leaf-table cache hits 0.0%
+     flop:  60800 new solves, mean 7.98 s, 96 nodes, 211 leaves, leaf-table cache hits 0.0%
+     turn:  36462 new solves, mean 5.38 s, 77 nodes, 139 leaves, leaf-table cache hits 0.0%
+    river:  21932 new solves, mean 3.39 s, 60 nodes, 48 leaves, leaf-table cache hits 0.0%
+  alt used: {'none': 50000, 'cbv': 164780}; model failures: 0
+
+5. saved solves: 95053 files for 95055 hands with a solve (4945 hands without one), 49.1 GiB
+
+6. partial logs of requeued tasks (not pooled)
+  12 partial logs, 275 hands, replayed in the pooled logs; identical action strings 263 of 275 (95.6%)

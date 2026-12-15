@@ -1,0 +1,50 @@
+hands: 100000 (seeds short of 250: none); base-fix 100000
+deals, seats or Slumbot types differing from base-fix: 0 of 100000
+
+1. winnings (mbb/hand, raw, ±95%)
+    p = 1: n=100000   +2146 ±  223 (std 35.98 BB/hand) | duplicate 50000 pairs  +2146 ±  211, seat corr -0.11 | SB  +2722 ±  279  BB  +1570 ±  348 | lost 1, -109 BB in total
+ base-fix: n=100000   +2694 ±  210 (std 33.81 BB/hand) | duplicate 50000 pairs  +2694 ±  194, seat corr -0.14 | SB  +3208 ±  277  BB  +2180 ±  315 | lost 4, -309 BB in total
+
+2. p = 1 minus base-fix, paired by deal
+  per hand: n=100000   -548 ±  255  sd 41.21 BB  corr +0.30
+  per duplicate pair:   -548 ±  255
+  as SB:   -487 ±  339
+  as BB:   -610 ±  382
+  identical action strings: 11761 of 100000 (11.8%)
+
+2b. p = 1 minus p = 0.2, paired by deal
+  per hand: n=100000  +1947 ±  225  sd 36.34 BB  corr +0.33
+  as SB:  +2464 ±  292
+  as BB:  +1430 ±  343
+  identical action strings: 22280 of 100000 (22.3%)
+
+3. per-seed check lines, summed
+  hands: 100000
+  lost: 1
+  desyncs: 0
+  string mismatches: 0
+  Slumbot steps: 301938
+  zero-probability: 0
+  called without solving: 0
+  model refusals: 0
+  model desyncs: 0
+  real string lost: 0
+  rollout refusals: 136
+  rollout desyncs: 0
+  bets exact: 90.2% (mean over seeds), largest gap 0.49 pot
+  local Slumbot: 301944 moves, 0 refused
+  seeds with rollout refusals: 20, largest (seed, count) (2005, 8)
+
+4. solves
+  decisions 230533, solves 197072 (1.97 per hand), from the preflop solve cache 96655
+  solve time per hand and process (s), new solves: setup 0.13, known_reach 1.69, free_leaves 0.00, known_leaves 0.77, alt 0.02, cfr 0.31; total 2.91
+  preflop:     15 new solves, mean 1.76 s, 45 nodes, 135 leaves, leaf-table cache hits 49.9%
+     flop:  57939 new solves, mean 3.25 s, 93 nodes, 203 leaves, leaf-table cache hits 0.0%
+     turn:  28817 new solves, mean 2.57 s, 69 nodes, 117 leaves, leaf-table cache hits 0.0%
+    river:  13646 new solves, mean 2.16 s, 50 nodes, 36 leaves, leaf-table cache hits 0.0%
+  alt used: {'none': 197072}; model failures: 0
+
+5. saved solves: 95054 files for 95055 hands with a solve (4945 hands without one), 11.1 GiB
+
+6. partial logs of requeued tasks (not pooled)
+  0 partial logs, 0 hands, replayed in the pooled logs; identical action strings 0 of 0 (0.0%)

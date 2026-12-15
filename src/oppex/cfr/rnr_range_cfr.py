@@ -24,6 +24,13 @@ full-game RNR. Our root reach ``r_ours`` is the parent's range. Updates are
 simultaneous DCFR through ``solver._accumulate``; ``alternating=True`` updates
 one player at a time, as the Leduc experiments do.
 
+**p = 0 and p = 1 skip the branch with weight 0.** At p = 0 the known
+traversal is not run, so ``sigma_k``, ``r_k`` and ``known_leaves`` are never
+read; at p = 1 the free one is not, so neither are ``alt`` and
+``free_leaves``. Our updates are bit-identical to the two-branch iteration
+(``x + 0 · y = x``). At p = 1 the opponent's rows, leaf rows and gate are not
+updated and come out uniform: nothing of ours depends on them.
+
 The tree is padded and passed in as arrays (``padded.py``), and all iterations
 run in one compiled loop, so a solve compiles only when its padded sizes are
 new. ``opponent_values`` computes the CBVs on the same arrays.
@@ -103,43 +110,59 @@ def _rows(fn, x, legal):
   return fn(x.reshape((-1,) + x.shape[2:]), legal).reshape(x.shape)
 
 
-def _iteration(tree, game, n_t, t: RangeTables, it, turn, discount) -> RangeTables:
+def _iteration(tree, game, n_t, t: RangeTables, it, turn, discount, branches) -> RangeTables:
   # One traversal. Writes back player ``turn``'s rows, or everyone's if None.
+  # ``branches`` is "both", "known" (p = 1) or "free" (p = 0).
   leaf_legal, gate_legal = _legal(tree, game, n_t)
   sigma = regret_matching_plus(t.regret, tree.legal)
   tau = _rows(regret_matching_plus, t.leaf_regret, leaf_legal)
   gate = _rows(regret_matching_plus, t.gate_regret, gate_legal)
   mask, ev, p = game.mask, game.ev, game.p
-
-  # Down: our reach is the same in both branches, the opponent's is not.
-  n0, *r0 = reaches(tree, sigma, game.r_ours, 0)
-  n1, *r1 = reaches(tree, sigma, gate[:, 0], 1)
-  _, *rk = reaches(tree, game.sigma_k, game.r_k, 1)
-
-  # Up: both players' values in the free branch, only ours in the known one.
-  q0 = leaf_action_cfv(game.free_leaves, r1[2], tau[1], 0)
-  q1 = leaf_action_cfv(game.free_leaves, r0[2], tau[0], 1)
-  qk = leaf_action_cfv(game.known_leaves, rk[2], jnp.ones(rk[2].shape + (1,), ev.dtype), 0)
   term = lambda r, q, i: jnp.concatenate([terminal_values(tree, mask, ev, *r[:2], i),
                                           (q * tau[i]).sum(-1)])
   mine = lambda ch, lo, hi: _mix(sigma, lo, hi, ch)
-  v0, ch0 = values_up(tree, term(r1, q0, 0), 0, mine)
-  v1, ch1 = values_up(tree, term(r0, q1, 1), 1, mine)
-  vk, chk = values_up(tree, term(rk, qk, 0), 0, mine)
-
-  # Our regrets mix the branches, the opponent's are free only.
   us = (tree.player == 0)[:, None, None]
-  delta = jnp.where(us, p * (chk - vk[..., None]) + (1.0 - p) * (ch0 - v0[..., None]),
-                    ch1 - v1[..., None])
+
+  # Down: our reach is the same in both branches, the opponent's is not.
+  # Up: both players' values in the free branch, only ours in the known one.
+  n0, *r0 = reaches(tree, sigma, game.r_ours, 0)
+  if branches != "known":
+    n1, *r1 = reaches(tree, sigma, gate[:, 0], 1)
+    q0 = leaf_action_cfv(game.free_leaves, r1[2], tau[1], 0)
+    q1 = leaf_action_cfv(game.free_leaves, r0[2], tau[0], 1)
+    v0, ch0 = values_up(tree, term(r1, q0, 0), 0, mine)
+    v1, ch1 = values_up(tree, term(r0, q1, 1), 1, mine)
+  if branches != "free":
+    _, *rk = reaches(tree, game.sigma_k, game.r_k, 1)
+    qk = leaf_action_cfv(game.known_leaves, rk[2], jnp.ones(rk[2].shape + (1,), ev.dtype), 0)
+    vk, chk = values_up(tree, term(rk, qk, 0), 0, mine)
+
+  # Our regrets mix the branches, the opponent's are free only. Without the
+  # free branch the opponent's rows get no regret and no averaging weight.
+  if branches == "both":
+    ours = p * (chk - vk[..., None]) + (1.0 - p) * (ch0 - v0[..., None])
+    q_ours = p * qk + (1.0 - p) * q0
+  elif branches == "known":
+    ours, q_ours = chk - vk[..., None], qk
+  else:
+    ours, q_ours = ch0 - v0[..., None], q0
+  if branches == "known":
+    theirs, n1, q1 = jnp.zeros_like(ours), jnp.zeros_like(n0), jnp.zeros_like(qk)
+    r1_leaf, v1_root = jnp.zeros_like(r0[2]), jnp.zeros_like(game.r_ours)
+  else:
+    theirs, r1_leaf, v1_root = ch1 - v1[..., None], r1[2], v1[0]
+  delta = jnp.where(us, ours, theirs)
   delta = jnp.where(tree.legal[:, None], delta, 0.0)
   reach = jnp.where(us, n0[..., None], n1[..., None])
-  q = jnp.stack([p * qk + (1.0 - p) * q0, q1])
+  q = jnp.stack([q_ours, q1])
   leaf_delta = jnp.where(leaf_legal.reshape(2, -1, 1, q.shape[-1]),
                          q - (q * tau).sum(-1, keepdims=True), 0.0)
   # The gate: FOLLOW is worth the opponent's root cfv, TERMINATE alt · mass.
   stop = jnp.where(gate_legal[:, 1], game.alt, 0.0) * (game.r_ours @ mask.T)
-  vals = jnp.stack([v1[0], stop], -1)
+  vals = jnp.stack([v1_root, stop], -1)
   gate_delta = jnp.where(gate_legal, vals - (gate * vals).sum(-1, keepdims=True), 0.0)
+  if branches == "known":
+    gate_delta = jnp.zeros_like(gate_delta)
 
   x = it.astype(ev.dtype)
   xa, xb = x ** discount.alpha, x ** discount.beta
@@ -147,7 +170,7 @@ def _iteration(tree, game, n_t, t: RangeTables, it, turn, discount) -> RangeTabl
   add = lambda r, d, s, c: _accumulate(r, d, s, c, 1.0, False, discount, coef)
   new = RangeTables(
     *add(t.regret, delta, t.ssum, reach * sigma),
-    *add(t.leaf_regret, leaf_delta, t.leaf_ssum, jnp.stack([r0[2], r1[2]])[..., None] * tau),
+    *add(t.leaf_regret, leaf_delta, t.leaf_ssum, jnp.stack([r0[2], r1_leaf])[..., None] * tau),
     *add(t.gate_regret, gate_delta, t.gate_ssum, gate),
     _accumulate_average(t.leaf_cf_sum, tau[1], 1.0, discount, coef))
   if turn is None:
@@ -158,8 +181,9 @@ def _iteration(tree, game, n_t, t: RangeTables, it, turn, discount) -> RangeTabl
     (node, node, leaf, leaf, turn == 1, turn == 1, turn == 1), new, t)))
 
 
-@partial(jax.jit, static_argnames=("alternating", "discount"))
-def _solve(tree: PaddedTree, game: RangeGame, n_t, iters, first, alternating, discount):
+@partial(jax.jit, static_argnames=("alternating", "discount", "branches"))
+def _solve(tree: PaddedTree, game: RangeGame, n_t, iters, first, alternating, discount,
+           branches):
   # The averages after ``iters`` iterations from zero tables. ``first`` is the
   # player who updates first when alternating.
   H, T, L = game.r_ours.shape[0], game.free_leaves.shape[1], game.free_leaves.shape[0]
@@ -170,9 +194,9 @@ def _solve(tree: PaddedTree, game: RangeGame, n_t, iters, first, alternating, di
 
   def body(k, t):
     if not alternating:
-      return _iteration(tree, game, n_t, t, k + 1, None, discount)
-    t = _iteration(tree, game, n_t, t, k + 1, first, discount)
-    return _iteration(tree, game, n_t, t, k + 1, 1 - first, discount)
+      return _iteration(tree, game, n_t, t, k + 1, None, discount, branches)
+    t = _iteration(tree, game, n_t, t, k + 1, first, discount, branches)
+    return _iteration(tree, game, n_t, t, k + 1, 1 - first, discount, branches)
 
   t = jax.lax.fori_loop(0, iters, body, t)
   leaf_legal, gate_legal = _legal(tree, game, n_t)
@@ -189,11 +213,21 @@ def _sizes(tree, leaves):
   return padded_sizes(tree, HUNL_SIZES if isinstance(leaves, BucketedValues) else ())
 
 
+def branches_of(p: float, shortcut: bool = True) -> str:
+  """The traversals a solve with known weight ``p`` runs: "free", "known" or "both"."""
+  if shortcut and float(p) == 0.0:
+    return "free"
+  if shortcut and float(p) == 1.0:
+    return "known"
+  return "both"
+
+
 def solve(tree, seat: int, game: RangeGame, iters: int, n_t, *, alternating=False,
-          discount: Discount = DCFR) -> RangeSolution:
+          discount: Discount = DCFR, shortcut: bool = True) -> RangeSolution:
   """``iters`` DCFR iterations from zero tables; the averages, in ``tree``'s order.
 
   ``n_t`` is the number of continuations at the leaves, or one per seat.
+  ``shortcut=False`` runs both traversals even at p = 0 or 1 (for checks).
   """
   dtype = np.dtype(game.ev.dtype)
   size = _sizes(tree, game.free_leaves)
@@ -206,7 +240,8 @@ def solve(tree, seat: int, game: RangeGame, iters: int, n_t, *, alternating=Fals
   n_t = np.broadcast_to(np.asarray(n_t, np.int32), (2,))
   order = [seat, 1 - seat]
   sigma, tau, gate, tau_cf = (np.asarray(x) for x in _solve(
-    pt, game, n_t[order], np.int32(iters), np.int32(seat), alternating, discount))
+    pt, game, n_t[order], np.int32(iters), np.int32(seat), alternating, discount,
+    branches_of(game.p, shortcut)))
   n = len(tree.leaves)
   return RangeSolution(sigma[slots], tau[order][:, :n], gate, tau_cf[:n])
 

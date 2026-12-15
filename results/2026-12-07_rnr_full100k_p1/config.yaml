@@ -1,0 +1,98 @@
+# Configuration of one experiment. command: the CLI call per seed ({seed} is the seed);
+# resolved_args: every argument after argparse defaults, read off the current CLI.
+# Raw data paths are relative to the project directory (local or on the cluster).
+experiment: 2026-12-07_rnr_full100k_p1
+question: What does full-range RNR re-solving at p = 1 (the best response to Slumbot's model, base-fix's objective, solved by the full-range method) win against LocalSlumbot over 100 000 hands on base-fix's deals? How much of the p = 0.2 run's gap to base-fix is due to the full-range method, and how much to p?
+checkpoint: checkpoints/qmmd_hunl_560k/step_00560000.pkl (params)
+opponent: LocalSlumbot
+agent:
+  type: re-solver with full-range RNR re-solving (oppex.policy_gradient.rnr_full.FullRNRResolver, SlumbotFullRNRAgent)
+  settings:
+    objective: p = 1, all weight on Slumbot's exact model; the free-opponent branch (Resolve gadget, free leaf rollouts, alternative values) is skipped (rnr_range_cfr branches "known"), so the opponent's rows and gate stay uniform and unused
+    leaves: bucket-pair tables, 8 equity buckets; 16 games against Slumbot per (leaf, bucket pair, continuation); 16384 games per rollout call; Slumbot rollouts in C++ (the free-game setting, 8, is unused at p = 1)
+    solver: 500 DCFR iterations, depth 4, padded trees
+    layout: 4 processes share one GPU and 16 CPUs (OMP_NUM_THREADS = SLUMBOT_THREADS = 4), JAX preallocation off; each process plays 5 seeds one after the other
+    caches: all tasks share one preflop solve and leaf cache, started empty
+    evaluation: raw winnings only, no AIVAT; each hand's played solves are saved (--save-solves)
+code:
+  after_commit: c0a73aa
+  uncommitted:
+  - src/oppex/cfr/rnr_range_cfr.py (the p = 0 / p = 1 shortcut, static branches argument)
+  - src/oppex/policy_gradient/rnr_full.py (the shortcut; from task 3 on also the _real_key guard for models without real strings)
+  - scripts/rnr_leduc_range.py (the shortcut's Leduc check; not used by the run)
+  how_known: md5 of every source file under src/, scripts/ and csrc/slumbot_api/ on the cluster equal to the local tree (2026-12-09). rnr_full.py's _real_key guard (`not hasattr(m, "_real_path")`) was synced on 2026-12-07 shortly before 14:57 (the start of the first job that used it), after tasks 0-2 (11:34-13:28) and before tasks 3-19 (from 19:04). It does not change play here, since SlumbotModel sets _real_path in its constructor. The earlier version's md5 was not recorded.
+jobs:
+- id: 12158530
+  name: rnr_full100k_h200
+  submit: 2026-12-07T11:30:39
+  start: 2026-12-07T11:34:16
+  end: 2026-12-08T02:17:42
+  tasks: 20 (array 0-19), all COMPLETED, no requeues
+  state: COMPLETED
+  partition: requested h200fast; tasks 0-6 ran there (h03, NVIDIA H200 NVL), tasks 7-19 ran in amdgpufast (g07, g08, g12, NVIDIA A100). The submit line was plain (sbatch --mem=24G rnr_full100k_h200.sbatch); the cluster moved the pending tasks
+  time_limit: 04:00:00
+  cpus_per_task: 16
+  mem: 24G
+  gpus: 1
+  array: task i, process k = 0..3 plays seeds 2000 + 20 i + k + 4 m, m = 0..4, 250 hands each
+  elapsed_per_task: "H200 (h03): 0 37:53, 1 38:33, 2 36:26, 3 34:23, 4 35:29, 5 35:33, 6 35:31; A100: 7 56:05 (g08), 8 59:03 (g07), 9 58:24 (g07), 10 1:44:09 (g12), 11 1:42:26 (g12), 12 1:44:13 (g12), 13 1:04:23 (g07), 14 1:03:52 (g08), 15 1:01:47 (g07), 16 1:42:16 (g12), 17 1:39:04 (g12), 18 1:37:37 (g12), 19 55:40 (g08)"
+  peak_rss: 13.8-14.8 GiB per task (sacct MaxRSS of the batch step)
+variants:
+- name: p1
+  command: play_slumbot.py checkpoints/qmmd_hunl_560k --resolve --model slumbot --opponent local --duplicate --call-streets 0 --hands 250 --seed {seed} --full-rnr-p 1 --full-free-games 8 --full-known-games 16 --full-games-per-call 16384 --full-alt cbv --full-cache-dir checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p1_f8k16 --save-solves --out checkpoints/qmmd_hunl_560k/local/rnr_full100k_p1_f8k16/s{seed}.jsonl
+  seeds: 2000-2399
+  hands_per_seed: 250 (125 duplicate pairs)
+  total_hands: 100000
+  resolved_args:
+    call_streets: 0
+    cfr_iters: 500
+    checkpoint: null
+    depth: 4
+    duplicate: true
+    exploiter: null
+    free_buckets: 8 (unused, per-hand RNR only)
+    free_games: 16 (unused, per-hand RNR only)
+    full_alt: cbv (unused at p = 1)
+    full_buckets: 8
+    full_cache_dir: checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p1_f8k16
+    full_free_games: 8 (unused at p = 1)
+    full_games_per_call: 16384
+    full_known_games: 16
+    full_rnr_p: 1.0
+    hands: 250
+    lbr: null
+    leaf_games: 128 (unused)
+    leaf_mode: rollouts (unused)
+    min_interval: 1.0
+    model: slumbot
+    no_leaf_cache: false
+    no_solve_cache: false
+    opponent: local
+    out: checkpoints/qmmd_hunl_560k/local/rnr_full100k_p1_f8k16/s{seed}.jsonl
+    params: params
+    resolve: true
+    rnr_p: null
+    run_dir: checkpoints/qmmd_hunl_560k
+    save_solves: true
+    seed: '{seed}'
+    seed_rule: null (unused)
+    trace_refusals: false
+runtime:
+  wall_time: 14 h 43 min (first start 2026-12-07 11:34, last end 2026-12-08 02:17); no task ran from 13:28 to 19:04 (queue)
+  compute: 21.4 GPU-hours, of which 4.2 on H200 (7 tasks) and 17.2 on A100 (13 tasks)
+  per_task: H200 34-39 min (8260 hands per GPU-hour); A100 on g07 / g08 56-64 min (5000); A100 on g12 1:37-1:44 (2950), where 3 of our tasks ran at a time
+  throughput: 4680 hands per GPU-hour over all tasks (the p = 0.2 run made 1970, all on H200)
+  solve_time: 2.91 s per hand and process in new solves (setup 0.13, Slumbot reach 1.69, free leaf rollouts 0.00, Slumbot leaf rollouts 0.77, alt 0.02, CFR 0.31); mixed H200 and A100
+  hardware: NVIDIA H200 NVL (h03) and NVIDIA A100 (g07, g08, g12), 16 CPUs and 24G per task
+  how_known: sacct (start, end, elapsed, node list, MaxRSS); per-solve timings in each hand's record (pool.py)
+evaluation: raw winnings; no AIVAT (load_hand_solves does not read full-range solves yet)
+pooling: pool.py, run from the project root on the cluster (uv run --no-sync python - < results/2026-12-07_rnr_full100k_p1/pool.py), about 1 min; its output is pool_output.txt
+raw_data:
+  cluster:
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p1_f8k16/s{2000-2399}.{jsonl,err} (per-hand records and play logs)
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p1_f8k16/s{seed}.solves/hand_<n>.npz (saved solves, 95 054 files, 11.1 GiB)
+  - checkpoints/qmmd_hunl_560k/rnr_full_cache/full100k_p1_f8k16/ (preflop solves and leaf tables, 33 MB)
+  - <cluster job logs>/rnr_full100k_h200_12158530_<task>.out
+  - checkpoints/qmmd_hunl_560k/local/variants100k_base_fix_s{2000-2399}.jsonl (base-fix, for the paired comparison)
+  - checkpoints/qmmd_hunl_560k/local/rnr_full100k_p0.2_f8k16/s{2000-2399}.jsonl (p = 0.2, for the paired comparison)
+  local: []

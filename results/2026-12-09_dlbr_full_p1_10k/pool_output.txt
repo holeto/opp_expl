@@ -1,0 +1,45 @@
+hands: 10000 (seeds short of 125: none)
+
+1. the exploiter's winnings (mbb/hand, raw, ±95%)
+  n=10000  +33941 ± 2366 (std 120.73 BB/hand) | duplicate 4960 pairs +33949 ± 1946, seat corr -0.33
+  exploiter as SB: +28267 ± 3284 (std 118.95)
+  exploiter as BB: +39707 ± 3403 (std 122.26)
+
+1b. p = 1 minus p = 0.2 (the exploiter's winnings), paired by deal
+  cards, boards or seats differing: 0 of 10000
+  p = 0.2:  +6310 ±  945
+  difference: +27631 ± 2299  sd 117.30 BB  corr +0.27
+  exploiter as SB: +20668 ± 3184
+  exploiter as BB: +34706 ± 3307
+  identical action histories: 71 of 10000 (0.7%)
+
+2. variance
+  first  10 hands of every seed:   800 hands  +33061 ± 8566
+  first  26 hands of every seed:  2080 hands  +33157 ± 5221
+  first  50 hands of every seed:  4000 hands  +33035 ± 3727
+  first  76 hands of every seed:  6080 hands  +33701 ± 3025
+  first 100 hands of every seed:  8000 hands  +33290 ± 2646
+  first 125 hands of every seed: 10000 hands  +33941 ± 2366
+  |payoff| (BB): median 45.0, 90% 200.0, 99% 200.0, max 200; full stacks (200 BB) 3469 hands
+  top 1% of hands carry 2% of sum |payoff|
+  hands for ± 1000 mbb/hand at this std: 55,997
+  hands for ± 500 mbb/hand at this std: 223,987
+  hands for ± 200 mbb/hand at this std: 1,399,920
+
+3. play logs
+  seeds ending with 'done': 80 of 80; Traceback/Error lines: 0
+  requeued partial logs: 0
+
+4. solves (per hand)
+  agent: 33.5 solves, 1.88 played, 29.9 from the preflop cache
+  agent solves by street (total): preflop 299710, flop 31690, turn 3258, river 710
+  agent solve time (s/hand, new solves): known_reach 0.22, free_leaves 0.00, known_leaves 0.28, alt 0.06, cfr 1.51, total 2.23
+  exploiter: 1.62 solves, 14.0 s; wall time per hand 14.4 s (the agent's solves made inside the exploiter's model calls are in both)
+  agent solves per hand: median 39, 99% 78, max 89
+
+5. the agent's model of Slumbot gives probability 0 to an observed step
+  summed over the agent's solves: 574584 (each solve counts the failures on its path)
+  on the played line: 4116 distinct steps in 2384 of 10000 hands
+
+6. deep agent nodes below min_mass (0.01), played as the blueprint
+  9 nodes per hand; largest agent mass at such a node 0.0099; per hand, the masses at the first such node of each line, summed over lines and exploiter solves (may exceed 1): mean 0.001, max 0.419
