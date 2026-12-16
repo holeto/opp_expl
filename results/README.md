@@ -79,6 +79,7 @@ These commands are in `scripts/` rather than `scripts/policy_gradient/`.
 | `2026-12-11_dlbr_full_p0_10k` | DLBR against the full-range agent at p = 0, same 10 000 duplicate hands as the p = 0.2 and p = 1 DLBR runs | exploiter +3603 ± 835 mbb/hand (raw); paired by deal 2707 ± 1011 less than against p = 0.2 |
 | `2026-12-11_rnr_full100k_p0.5` | full-range RNR vs LocalSlumbot, p = 0.5, same 100 000 deals, solves saved | +386 ± 162 mbb/hand (raw); paired by deal 187 ± 174 above p = 0.2, 1760 ± 234 below p = 1 |
 | `2026-12-13_dlbr_full_p0.5_10k` | DLBR against the full-range RNR agent at p = 0.5, same 10 000 duplicate hands as the other DLBR runs | exploiter +7450 ± 972 mbb/hand (raw); paired by deal 1140 ± 1020 more than against p = 0.2, 3847 ± 1030 more than against p = 0 |
+| `2026-12-16_rnr_leduc_alt` | Leduc copy of the HUNL re-solver (leaves before the card, 4 biased blueprints): gadget alternative values from the blueprint (`bp`, used so far) vs the previous solve (`prev`) vs the smaller per hand (`min`), 10 blueprints, p = 0/0.2/0.5, HUNL-sized leaf noise, solves reused or at every decision | exact exploitability at p = 0: `bp` 0.708, `prev` 0.700, `min` 0.597 chips/hand; `bp` offers the opponent too much in every case; `min` lowest mean in all 16 settings, but picked after seeing the data |
 
 ## Seeds
 

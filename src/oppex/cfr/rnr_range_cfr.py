@@ -271,3 +271,62 @@ def opponent_values(tree, seat: int, sigma, tau, r_ours, ev, leaves, mask=MASK) 
   c[: tau.shape[0]] = np.asarray(tau)
   return np.asarray(_opponent_values(pt, s, c, np.asarray(r_ours, dtype), ev,
                                      our_values(leaves, seat, size.leaves), mask))
+
+
+# ── Our previous strategy in a new subgame ───────────────────────────────────
+
+
+def continued_strategy(tree, seat: int, biased: dict, n_t: int, post=None, rows=None,
+                       leaf_tau=None):
+  """What our previous solve plays in ``tree``: ``(sigma, tau)`` for ``opponent_values``.
+
+  The opponent's best response against it gives the alternative values of the
+  next gadget: they are achievable for us (we can keep playing this strategy)
+  and give the opponent no more than it already had (notes/subgame_cfv_options.md).
+
+  Where the previous solve has a strategy, that is its rows. Below one of its
+  leaves it plays one of ``n_t`` biased blueprints, drawn once per hand with the
+  probabilities the solve gave them there. So after each of our actions the
+  weights are updated by how likely each blueprint was to take it.
+
+  * ``biased[i]`` ``(H, T, A)``: the biased blueprints at our node ``i``.
+  * ``post`` ``(H, T)``: the weights at the root if it lies below a leaf of the
+    previous solve, None if the previous solve covers the root.
+  * ``rows`` ``{path: (H, A)}`` and ``leaf_tau`` ``{path: (H, T)}``: the previous
+    solve at the paths of ``tree``, needed only if it covers the root.
+
+  Returns ``sigma`` ``(n_nodes, H, A)`` and ``tau`` ``(n_leaves, H, T)``.
+  """
+  rows, leaf_tau = rows or {}, leaf_tau or {}
+  H = next(iter(biased.values())).shape[0] if biased else np.asarray(post).shape[0]
+  sigma = np.full((len(tree.nodes), H, tree.n_actions), 1.0 / tree.n_actions)
+  tau = np.zeros((len(tree.leaves), H, n_t))
+  leaf_of = {j: k for k, j in enumerate(tree.leaves)}
+
+  stack = [(("D", tree.root), None if post is None else np.asarray(post, np.float64))]
+  while stack:
+    (kind, i), w = stack.pop()
+    path = (tree.nodes if kind == "D" else tree.terminals)[i].path
+    if w is None and path in leaf_tau:
+      w = np.asarray(leaf_tau[path], np.float64)
+    if kind == "T":
+      if i in leaf_of:
+        if w is None:
+          raise AssertionError(f"the previous solve has neither a leaf nor a strategy at {path}")
+        tau[leaf_of[i]] = w
+      continue
+
+    nd = tree.nodes[i]
+    after = [w] * tree.n_actions
+    if nd.player == seat and w is None:
+      sigma[i] = rows[path]
+    elif nd.player == seat:
+      joint = w[:, :, None] * biased[i]
+      tot = joint.sum(1)
+      sigma[i] = tot
+      # An action a hand never takes keeps its weights: it is not reached.
+      after = [np.where(tot[:, [a]] > 0, joint[:, :, a] / np.where(tot[:, [a]] > 0, tot[:, [a]],
+                                                                   1.0), w)
+               for a in range(tree.n_actions)]
+    stack += [(c, after[a]) for a, c in enumerate(nd.child) if c is not None]
+  return sigma, tau

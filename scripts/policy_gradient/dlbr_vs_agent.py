@@ -29,6 +29,11 @@ agent's exploitability in the env's abstraction (its bet sizes).
 seats swapped, and both players draw their actions from uniforms shared by
 the pair.
 
+**Resuming.** With ``--resume`` a run continues the hands already in ``--out``.
+A hand depends on the seed and its index alone, except for the exploiter's
+rollout seeds, which count its solves over the whole run; the count is read
+off the log, so a resumed run plays the hands an uninterrupted one would.
+
 ``check`` (local or cluster) plays a few hands, then replays the agent's
 decisions with a plain ``FullRNRResolver`` of the same settings and no
 caches: its probabilities must equal what the agent played (bit for bit on a
@@ -40,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -51,7 +57,7 @@ from oppex.cfr import equity
 from oppex.policy_gradient.blueprint import Blueprint
 from oppex.policy_gradient.full_rnr_oracle import AgentModel, FullRNROracle
 from oppex.policy_gradient.resolving import Resolver, _view
-from oppex.policy_gradient.rnr_full import FullRNRResolver
+from oppex.policy_gradient.rnr_full import ALT_KINDS, FullRNRResolver
 
 
 def make_agent(bp, ev, args, cache: bool = True) -> FullRNRResolver:
@@ -70,7 +76,7 @@ def make_agent(bp, ev, args, cache: bool = True) -> FullRNRResolver:
                          depth=args.depth, seed=args.agent_seed,
                          cache_dir=args.full_cache_dir if cache else None,
                          solve_cache=cache, leaf_cache=cache,
-                         games_per_call=args.full_games_per_call, alt_kind="cbv")
+                         games_per_call=args.full_games_per_call, alt_kind=args.full_alt)
 
 
 def make_exploiter(bp, ev, model, args) -> Resolver:
@@ -89,17 +95,59 @@ def _draw(p, u) -> int:
   return int(min(np.searchsorted(cdf, u * cdf[-1], side="right"), np.flatnonzero(p > 0)[-1]))
 
 
+def _settings(args) -> dict:
+  # Everything that decides how a hand is played; not how many, nor where the
+  # files are.
+  return {k: v for k, v in vars(args).items()
+          if k not in ("what", "hands", "out", "resume", "full_cache_dir")}
+
+
+def load_played(path: str, args) -> list[dict]:
+  # The hands already in the log at `path`, [] if there are none. A last line
+  # cut off by a kill is removed from the file, and its hand is played again.
+  # Raises if the log was played with other settings (`<path>.args.json`).
+  recs = []
+  if os.path.exists(path):
+    with open(path) as f:
+      lines = f.readlines()
+    whole = [x for x in lines if x.endswith("\n")]
+    recs = [json.loads(x) for x in whole]
+    if [r["hand"] for r in recs] != list(range(len(recs))):
+      raise ValueError(f"{path} does not hold hands 0 .. {len(recs) - 1} in order")
+    if len(whole) < len(lines):
+      with open(path + ".tmp", "w") as f:
+        f.writelines(whole)
+      os.replace(path + ".tmp", path)
+
+  side = path + ".args.json"
+  if recs:
+    with open(side) as f:
+      old = json.load(f)
+    # An option newer than the log was at its default when the log was played.
+    if {"full_alt": "cbv", **old} != _settings(args):
+      raise ValueError(f"{path} was played with other settings: {old}")
+  else:
+    with open(side, "w") as f:
+      json.dump(_settings(args), f)
+  return recs
+
+
 def play(bp, oracle, model, exploiter, n_hands: int, seed: int, duplicate: bool, log=None,
-         agent_log=None) -> list[dict]:
+         agent_log=None, played=()) -> list[dict]:
   """DLBR against the agent; one record per hand, also written to ``log``.
+
+  ``played`` holds the records of the first hands, from a run to be continued;
+  they are returned with the new ones.
 
   ``agent_log`` collects the agent's real decisions (hand, seat, cards,
   history, board, probs).
   """
   env = bp.env
   apply = jax.jit(lambda s, a: env.apply_action(s, jnp.full((2,), a, jnp.int32)))
-  recs, t_start = [], time.time()
-  for i in range(n_hands):
+  recs, t_start = list(played), time.time()
+  # The exploiter seeds its rollouts by the number of solves so far.
+  exploiter.n_solves = sum(len(r["exploiter_solves"]) for r in recs)
+  for i in range(len(recs), n_hands):
     deal = i // 2 if duplicate else i
     s = env.init_state(jax.random.fold_in(jax.random.PRNGKey(seed), deal))
     seat = i % 2
@@ -205,6 +253,8 @@ def main():
   ap.add_argument("--full-free-games", type=int, default=8)
   ap.add_argument("--full-known-games", type=int, default=16)
   ap.add_argument("--full-games-per-call", type=int, default=16384)
+  ap.add_argument("--full-alt", choices=ALT_KINDS, default="cbv",
+                  help="the agent's alternative values (rnr_full.py)")
   ap.add_argument("--cfr-iters", type=int, default=500, help="the agent's DCFR iterations")
   ap.add_argument("--depth", type=int, default=4, help="the agent's subgame depth")
   ap.add_argument("--agent-seed", type=int, default=2000,
@@ -224,7 +274,10 @@ def main():
                   help="deals, both players' uniforms and the exploiter's rollouts")
   ap.add_argument("--no-duplicate", action="store_true")
   ap.add_argument("--out", help="JSONL log of play")
+  ap.add_argument("--resume", action="store_true", help="continue the hands already in --out")
   args = ap.parse_args()
+  if args.resume and not args.out:
+    ap.error("--resume needs --out")
 
   ev = equity.preflop_ev_matrix(n_boards=200_000, progress=False)
   bp = Blueprint(args.run_dir)
@@ -235,9 +288,12 @@ def main():
   else:
     oracle = FullRNROracle(make_agent(bp, ev, args))
     model = AgentModel(oracle, bp, args.min_mass)
+    played = load_played(args.out, args) if args.resume else []
+    if played:
+      print(f"resumed after {len(played)} hands", flush=True)
     out = open(args.out, "a") if args.out else None
     recs = play(bp, oracle, model, make_exploiter(bp, ev, model, args), args.hands, args.seed,
-                not args.no_duplicate, log=out)
+                not args.no_duplicate, log=out, played=played)
     m = np.array([r["mbb"] for r in recs])
     print(f"DLBR against the full-range RNR agent (p = {args.p}): {m.mean():+.0f} ± "
           f"{1.96 * m.std(ddof=1) / np.sqrt(len(m)):.0f} mbb/hand over {len(m)} hands; "

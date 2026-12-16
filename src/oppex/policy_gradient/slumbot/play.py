@@ -416,9 +416,10 @@ def main() -> None:
                   help="with --full-rnr-p: preflop solve and leaf caches, shared across runs")
   ap.add_argument("--full-games-per-call", type=int, default=16384,
                   help="with --full-rnr-p: rollout games per batched call (more on a GPU)")
-  ap.add_argument("--full-alt", choices=["cbv", "prof_cf"], default="cbv",
-                  help="with --full-rnr-p: the gadget's alternative values, the CBV against our "
-                       "range at the blueprint or the previous solve's profile value per card "
+  ap.add_argument("--full-alt", choices=["cbv", "prof_cf", "cbv_prev", "cbv_min"], default="cbv",
+                  help="with --full-rnr-p: the gadget's alternative values: the CBV against our "
+                       "range at the blueprint, the previous solve's profile value per card, the "
+                       "CBV against our previous solve, or the smaller of the two CBVs "
                        "(rnr_full.py, notes/subgame_cfv_options.md)")
   ap.add_argument("--no-solve-cache", action="store_true", help="with --full-rnr-p")
   ap.add_argument("--no-leaf-cache", action="store_true", help="with --full-rnr-p")

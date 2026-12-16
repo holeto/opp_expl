@@ -15,10 +15,11 @@ only on the path, so ``FullRNROracle.rows_at`` walks the path from the start of
 the hand and solves wherever the agent would. Solves are memoised by history
 for the hand: the solve the exploiter's model used is the one the agent then
 plays, so the model is the agent's play exactly, also on the GPU, where two
-runs of a solve are not bit-identical. A solve depends on the path only
-through our range, the history and the board (``alt_kind="cbv"``): the range
-comes from ``agent.rows``, which the walk fills along each path in the form
-``FullRNRResolver.probs`` gives it.
+runs of a solve are not bit-identical. A solve depends on the path through
+our range, the history, the board and, unless ``alt_kind="cbv"``, our previous
+solve. The range comes from ``agent.rows``, which the walk fills along each
+path in the form ``FullRNRResolver.probs`` gives it; the previous solve is the
+one in force before the node, which the walk passes on.
 
 **Deep nodes.** The exploiter's depth-4 subgame contains agent decisions two
 moves below its own (raise, re-raise, re-raise). When the solve in force does
@@ -71,11 +72,12 @@ class FullRNROracle:
   def _street(self, history) -> int:
     return int(replay_betting(self.rules, history)[-1][0].street)
 
-  def solve_at(self, history, board):
-    # The agent's solve rooted at `history`, memoised for the hand.
+  def solve_at(self, history, board, parent=None):
+    # The agent's solve rooted at `history`, memoised for the hand. `parent` is
+    # the solve in force before it, which the path determines.
     if history not in self._solves:
       t0 = time.time()
-      sol = self.agent.solve(history, board)
+      sol = self.agent.solve(history, board, parent)
       self.stats["seconds"] += time.time() - t0
       self.stats["solves"] += 1
       self.stats["cached_solves"] += bool(sol["stats"].get("cached"))
@@ -113,7 +115,7 @@ class FullRNROracle:
       if sol is None or node not in sol["rows"]:
         if self._street(node) != street:
           raise AssertionError(f"no solve in force at the past decision {node}")
-        sol = self.solve_at(node, board)
+        sol = self.solve_at(node, board, sol)
       self._set_rows(node, sol)
       self._in_force[node] = sol
     return self._rows[history]

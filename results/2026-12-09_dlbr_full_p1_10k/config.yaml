@@ -16,6 +16,7 @@ agent:
     evaluation: raw winnings only, no AIVAT
 code:
   after_commit: c0a73aa
+  committed_in: 28ed646 (which also has a later cache fix in rnr_full.py, not in the run's code)
   uncommitted:
   - src/oppex/policy_gradient/full_rnr_oracle.py (new)
   - scripts/policy_gradient/dlbr_vs_agent.py (new)

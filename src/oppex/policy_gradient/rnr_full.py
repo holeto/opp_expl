@@ -44,6 +44,16 @@ alternative values (the gate is closed). The solver skips the other traversal
   the CBV against it, up to rollout noise. Where there is no previous solve
   (our first solve of the hand) it falls back to the CBV against the
   blueprint.
+  ``alt_kind="cbv_prev"`` is the CBV against what our previous solve plays in
+  the new subgame (``rnr_range_cfr.continued_strategy``): its rows where it
+  covers a node, else its mix of biased blueprints below the leaf we reached.
+  It meets DeepStack's two conditions: we can achieve it by playing on, and
+  it gives the opponent no more than it had (the CBV at the blueprint meets
+  only the first). Our first decision in seat 1 has no previous solve; the
+  opponent is offered each hand's value at the start of the hand, from one
+  solve of seat 1 rooted there. ``alt_kind="cbv_min"`` takes the smaller of
+  ``cbv`` and ``cbv_prev`` per hand, which no single strategy of ours need
+  achieve. Leduc comparison: ``scripts/rnr_leduc_alt.py``.
 - **Terminals of the known branch pay tree chips**, not Slumbot's real chips
   (the leaves do pay real chips).
 - **No AIVAT yet.** With ``SlumbotResolvingAgent.solves_dir`` set
@@ -129,6 +139,10 @@ def board_buckets(E: np.ndarray, board, k: int) -> np.ndarray:
   return out
 
 
+# The gadget's alternative values (see the module docstring).
+ALT_KINDS = ("cbv", "prof_cf", "cbv_prev", "cbv_min")
+
+
 class FullRNRResolver:
   """Re-solving player for one seat: ``probs(history, board, n_actions)`` as ``Resolver``."""
 
@@ -147,7 +161,7 @@ class FullRNRResolver:
     self.p, self.K, self.iters, self.depth, self.seed = float(p), int(n_buckets), iters, depth, seed
     self.model, self.rollouts = model, rollouts
     self.known_games = known_games
-    if alt_kind not in ("cbv", "prof_cf"):
+    if alt_kind not in ALT_KINDS:
       raise ValueError(f"unknown alt_kind {alt_kind!r}")
     self.alt_kind = alt_kind
     self._mult = np.asarray(bias_multipliers(bp.env.num_actions, factor), np.float64)
@@ -160,6 +174,12 @@ class FullRNRResolver:
       os.makedirs(cache_dir, exist_ok=True)
     self._disk_leaves: dict = {}
     self._pre_buckets = bucket_hands(self.ev, self.K).astype(np.int32)
+    # The opponent's values at the start of the hand when we sit in seat 1.
+    # Computed before any hand: the model would condition on its real actions.
+    self._start_alt = None
+    if alt_kind in ("cbv_prev", "cbv_min") and self.p < 1.0:
+      self.new_hand(1, (0, 1))
+      self._start_alt = self._start_values()
     self.new_hand(0, (0, 1))
 
   def new_hand(self, seat: int, hole) -> None:
@@ -212,6 +232,61 @@ class FullRNRResolver:
       for q, i in enumerate(nodes):
         sig[i] = _fold(p[q], tree.nodes[i].alias)
     return sig
+
+  def _biased_ours(self, tree, board) -> dict:
+    # {our node: (H, T, A)} the biased blueprints there, biased as the leaf
+    # rollouts bias them: on the env's atoms, before duplicates are merged.
+    nodes = [i for i, n in enumerate(tree.nodes) if n.player == self.seat]
+    if not nodes:
+      return {}
+    placeholder = [c for c in range(52) if c not in set(board)][:2]
+    p = self.bp_model.probs([tree.nodes[i].path for i in nodes], placeholder, board,
+                            1 - self.seat)
+    out = {}
+    for q, i in enumerate(nodes):
+      b = p[q][:, None] * self._mult[None]
+      out[i] = _fold(b / np.maximum(b.sum(-1, keepdims=True), 1e-300), tree.nodes[i].alias)
+    return out
+
+  def _continued(self, tree, history, board, par) -> tuple:
+    # (sigma, tau): what the previous solve `par` plays in `tree`, rooted at
+    # `history`. `par`'s paths are rewritten to start with `history`, which may
+    # hold a struck duplicate where the tree has its survivor.
+    n0, states = len(par["history"]), replay_betting(self.rules, history)
+    since = tuple(states[j][1][int(history[j])] for j in range(n0, len(history)))
+    below = lambda path: tuple(history) + path[n0 + len(since):]
+    covered = lambda path: path[n0: n0 + len(since)] == since
+    rows = {below(x): v for x, v in par["rows"].items() if covered(x)}
+    post, taus = None, {}
+    for x, tau in zip(par["leaf_paths"], par["tau"]):
+      if covered(x) and len(x) > n0 + len(since):
+        taus[below(x)] = tau
+      elif x[n0:] == since[: len(x) - n0]:
+        # The root lies under this leaf. We have not acted since: our next
+        # decision there is the one being solved.
+        assert all(int(states[j][0].cur_player) != self.seat for j in range(len(x), len(history)))
+        post = tau
+    return RR.continued_strategy(tree, self.seat, self._biased_ours(tree, board), T, post, rows,
+                                 taus)
+
+  def _start_values(self) -> np.ndarray:
+    # (H,) per unit: the opponent's best response, from the start of the hand,
+    # to our solve rooted there (seat 1).
+    sol = self.solve((), [])
+    tree = build_subgame(self.rules, replay_betting(self.rules, ())[-1][0], (), self.depth)
+    E, r = self._E_matrix([]), compatible([], [])
+    bucket = self._buckets([], E)
+    free, _, _ = self._leaf_tables(tree, [], bucket, None, (), ("free",))
+    sigma, tau = self._continued(tree, (), [], sol)
+    return self._per_unit(tree, sigma, tau, r, E,
+                          BucketedValues(jnp.asarray(free), jnp.asarray(bucket)))
+
+  def _per_unit(self, tree, sigma, tau, r_ours, E, fv) -> np.ndarray:
+    # (H,) the opponent's best-response value per unit of our mass.
+    cbv = RR.opponent_values(tree, self.seat, sigma, np.asarray(tau, np.float32), r_ours,
+                             jnp.asarray(E, jnp.float32), fv)
+    mass = MASK_NP @ r_ours
+    return np.where(mass > 0, cbv / np.where(mass > 0, mass, 1.0), 0.0)
 
   def _leaf_file(self, kind) -> str | None:
     return os.path.join(self.cache_dir, f"leaves_{kind}.pkl") if self.cache_dir else None
@@ -311,7 +386,7 @@ class FullRNRResolver:
       kv = -known.transpose(0, 1, 3, 2)[:, None]          # Slumbot is seat 0, one column
     return free, kv, stats
 
-  def _prof_cf(self, history, board, bucket, r_ours, stats) -> np.ndarray | None:
+  def _prof_cf(self, par, history, board, bucket, r_ours, stats) -> np.ndarray | None:
     # The free opponent's per-unit value at the new root under the previous
     # solve's average profile below the leaf that the root lies under: we play
     # our average continuation there, each opponent hand j its iteration-only
@@ -321,7 +396,6 @@ class FullRNRResolver:
     # board, so they are per card. Returns (H,) chips per unit of our mass,
     # or None when there is no such parent leaf (our first solve of the hand,
     # a cached solve without tau_cf, or our own action since the leaf).
-    par = self.solution
     if par is None or "tau_cf" not in par:
       return None
     hits = [k for k, pth in enumerate(par["leaf_paths"])
@@ -391,9 +465,11 @@ class FullRNRResolver:
       name = f"{self.alt_kind}_{name}"
     return os.path.join(self.cache_dir, name)
 
-  def build_game(self, history, board) -> dict:
+  def build_game(self, history, board, parent=None) -> dict:
     """The RNR game of one solve with this resolver's leaf tables, not solved.
 
+    ``parent`` is our previous solve of the hand (the dict ``solve`` returned),
+    which every ``alt_kind`` but "cbv" values; None means ``self.solution``.
     Returns a dict: ``tree``, ``game`` (``RangeGame``), ``bucket``, ``known``
     (our known-branch table, (leaf, our t, our bucket, theirs)), ``alt``,
     ``model_failures`` and the timings. ``solve`` solves it; ``objective``
@@ -427,21 +503,33 @@ class FullRNRResolver:
     # alt: none at the start of the hand, else the opponent's per-unit best
     # response against our range playing the blueprint.
     o = 1 - self.seat
-    opp_acted = any(int(bs.cur_player) == o for bs, _ in replay_betting(self.rules, history)[:-1])
+    parent = self.solution if parent is None else parent
+    states = replay_betting(self.rules, history)
+    opp_acted = any(int(bs.cur_player) == o for bs, _ in states[:-1])
     alt, alt_used = None, "none"
     if not opp_acted or "free" not in kinds:
       alt = np.full(N_HANDS, -np.inf)
     elif self.alt_kind == "prof_cf":
-      alt = self._prof_cf(history, board, bucket, r_ours, stats)
+      alt = self._prof_cf(parent, history, board, bucket, r_ours, stats)
       alt_used = "prof_cf" if alt is not None else alt_used
-    if alt is None:
-      alt_used = "cbv"
+    elif self.alt_kind != "cbv":
+      alt_used = self.alt_kind
+      if parent is not None:
+        alt = self._per_unit(tree, *self._continued(tree, history, board, parent), r_ours, E, fv)
+      elif any(int(bs.cur_player) == self.seat for bs, _ in states[:-1]):
+        raise ValueError(f"{self.alt_kind} needs the previous solve at {history}")
+      else:
+        alt, alt_used = self._start_alt, f"{alt_used}_start"
+    prev = alt
+    if alt is None or self.alt_kind == "cbv_min" and np.isfinite(alt).any():
       tau = np.zeros((len(tree.leaves), N_HANDS, T), np.float32)
       tau[..., 0] = 1.0
-      cbv = RR.opponent_values(tree, self.seat, self._bp_ours(tree, board), tau, r_ours,
-                               jnp.asarray(E, jnp.float32), fv)
-      mass = MASK_NP @ r_ours
-      alt = np.where(mass > 0, cbv / np.where(mass > 0, mass, 1.0), 0.0)
+      alt = self._per_unit(tree, self._bp_ours(tree, board), tau, r_ours, E, fv)
+      if prev is None:
+        alt_used = "cbv"
+      else:
+        alt = np.minimum(alt, prev)
+        stats["alt_prev_lower"] = float((prev <= alt)[compatible([], board) > 0].mean())
     t4 = time.time()
     mass = MASK_NP @ r_ours
     on = np.isfinite(alt) & (mass > 0)
@@ -461,7 +549,8 @@ class FullRNRResolver:
     return {"tree": tree, "game": game, "bucket": bucket, "known": known_ours, "alt": alt,
             "history": history, "board": board, "stats": stats, "t0": t0}
 
-  def solve(self, history, board) -> dict:
+  def solve(self, history, board, parent=None) -> dict:
+    """Our strategy at ``history``; ``parent`` as in ``build_game``."""
     t0 = time.time()
     history, board = tuple(int(a) for a in history), [int(c) for c in board]
     path = self._solve_key(history, board)
@@ -473,7 +562,7 @@ class FullRNRResolver:
         raise ValueError(f"{path} was solved with p = {sol['stats']['rnr_p']}, not {self.p}")
       sol["stats"] = dict(sol["stats"], cached=True, t_total=time.time() - t0)
       return sol
-    g = self.build_game(history, board)
+    g = self.build_game(history, board, parent)
     tree, stats = g["tree"], g["stats"]
     t4 = time.time()
     rs = RR.solve(tree, self.seat, g["game"], self.iters, T)

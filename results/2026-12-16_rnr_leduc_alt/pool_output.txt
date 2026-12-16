@@ -1,0 +1,396 @@
+
+## main, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.124 | 0.052 | 0.063 | 0.063 | **0.046** |
+| nash:0.1 | 0.646 | 0.666 | **0.214** | 0.333 | 0.312 | 0.246 |
+| nash:0.3 | 1.871 | 1.675 | 0.843 | 0.715 | 0.654 | **0.597** |
+| nash:0.5 | 2.879 | 2.267 | 1.280 | 1.041 | 1.126 | **0.889** |
+| cfr:3 | 3.632 | 4.316 | **1.855** | 2.356 | 2.291 | 2.103 |
+| cfr:5 | 2.901 | 2.464 | 1.297 | 1.409 | 1.386 | **1.168** |
+| cfr:10 | 1.558 | 0.856 | 1.167 | 0.568 | **0.567** | 0.611 |
+| cfr:20 | 0.334 | 0.793 | 0.252 | 0.367 | 0.400 | **0.208** |
+| cfr:50 | 0.046 | 0.096 | 0.068 | 0.074 | 0.069 | **0.056** |
+| cfr:200 | 0.004 | 0.104 | 0.054 | 0.072 | 0.080 | **0.049** |
+| mean | 1.387 | 1.336 | 0.708 | 0.700 | 0.695 | 0.597 |
+
+## main, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.545 | **0.149** | 0.478 | 0.477 | 0.150 |
+| nash:0.1 | 0.646 | 0.983 | **0.357** | 0.744 | 0.726 | 0.391 |
+| nash:0.3 | 1.871 | 2.167 | 1.027 | 1.425 | 1.433 | **0.901** |
+| nash:0.5 | 2.879 | 2.649 | 1.378 | 1.614 | 1.610 | **1.321** |
+| cfr:3 | 3.632 | 3.437 | **2.329** | 2.418 | 2.430 | 2.337 |
+| cfr:5 | 2.901 | 2.566 | 1.616 | 1.677 | 1.750 | **1.386** |
+| cfr:10 | 1.558 | 1.165 | 0.862 | 0.916 | 0.916 | **0.730** |
+| cfr:20 | 0.334 | 0.758 | 0.320 | 0.501 | 0.479 | **0.290** |
+| cfr:50 | 0.046 | 0.338 | 0.142 | 0.278 | 0.266 | **0.140** |
+| cfr:200 | 0.004 | 0.501 | 0.155 | 0.447 | 0.432 | **0.139** |
+| mean | 1.387 | 1.511 | 0.834 | 1.050 | 1.052 | 0.778 |
+
+## main, p = 0.5: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.769 | 0.394 | 0.678 | 0.690 | **0.355** |
+| nash:0.1 | 0.646 | 1.227 | **0.524** | 0.989 | 1.000 | 0.547 |
+| nash:0.3 | 1.871 | 2.052 | 1.013 | 1.587 | 1.606 | **0.955** |
+| nash:0.5 | 2.879 | 2.971 | **1.373** | 2.088 | 2.092 | 1.444 |
+| cfr:3 | 3.632 | 3.569 | **2.349** | 2.535 | 2.537 | 2.367 |
+| cfr:5 | 2.901 | 2.298 | 1.657 | 1.553 | 1.553 | **1.379** |
+| cfr:10 | 1.558 | 1.326 | 0.908 | 0.982 | 0.982 | **0.831** |
+| cfr:20 | 0.334 | 0.700 | **0.397** | 0.600 | 0.559 | 0.412 |
+| cfr:50 | 0.046 | 0.495 | 0.309 | 0.408 | 0.401 | **0.305** |
+| cfr:200 | 0.004 | 0.710 | 0.383 | 0.663 | 0.655 | **0.365** |
+| mean | 1.387 | 1.612 | 0.931 | 1.208 | 1.207 | 0.896 |
+
+## noise0.4, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 0.799 | 0.606 | 0.500 | **0.391** |
+| nash:0.1 | 0.646 | 1.123 | 0.621 | 0.530 | **0.415** |
+| nash:0.3 | 1.871 | 1.816 | 0.934 | 0.814 | **0.664** |
+| nash:0.5 | 2.879 | 2.429 | 1.168 | 1.202 | **1.008** |
+| cfr:3 | 3.632 | 3.607 | 2.103 | 2.058 | **2.050** |
+| cfr:5 | 2.901 | 2.507 | 1.463 | 1.498 | **1.230** |
+| cfr:10 | 1.558 | 1.418 | 1.226 | **0.915** | 0.918 |
+| cfr:20 | 0.334 | 0.728 | 0.602 | 0.513 | **0.392** |
+| cfr:50 | 0.046 | 0.678 | 0.422 | 0.484 | **0.362** |
+| cfr:200 | 0.004 | 0.675 | 0.592 | 0.471 | **0.368** |
+| mean | 1.387 | 1.578 | 0.974 | 0.899 | 0.780 |
+
+## noise0.4, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 0.742 | 0.595 | 0.557 | **0.433** |
+| nash:0.1 | 0.646 | 1.073 | 0.625 | 0.715 | **0.469** |
+| nash:0.3 | 1.871 | 1.711 | 0.997 | 1.107 | **0.817** |
+| nash:0.5 | 2.879 | 2.363 | 1.271 | 1.496 | **1.238** |
+| cfr:3 | 3.632 | 3.846 | 2.650 | 2.662 | **2.487** |
+| cfr:5 | 2.901 | 2.681 | 1.823 | 1.861 | **1.457** |
+| cfr:10 | 1.558 | 1.400 | 1.039 | 0.954 | **0.928** |
+| cfr:20 | 0.334 | 0.701 | 0.583 | 0.542 | **0.398** |
+| cfr:50 | 0.046 | 0.621 | 0.495 | 0.535 | **0.402** |
+| cfr:200 | 0.004 | 0.702 | 0.589 | 0.557 | **0.434** |
+| mean | 1.387 | 1.584 | 1.067 | 1.099 | 0.906 |
+
+## noise1.1, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 1.648 | 0.933 | 1.080 | **0.911** |
+| nash:0.1 | 0.646 | 1.887 | 1.015 | 1.009 | **0.817** |
+| nash:0.3 | 1.871 | 2.442 | 1.142 | 1.146 | **0.941** |
+| nash:0.5 | 2.879 | 3.063 | **1.272** | 1.568 | 1.341 |
+| cfr:3 | 3.632 | 3.664 | 2.181 | 2.189 | **2.125** |
+| cfr:5 | 2.901 | 2.373 | 1.535 | 1.575 | **1.443** |
+| cfr:10 | 1.558 | 1.714 | 1.364 | 1.180 | **1.121** |
+| cfr:20 | 0.334 | 1.160 | 0.747 | 0.830 | **0.546** |
+| cfr:50 | 0.046 | 1.325 | 0.965 | 0.890 | **0.758** |
+| cfr:200 | 0.004 | 1.637 | 1.071 | 1.036 | **0.909** |
+| mean | 1.387 | 2.091 | 1.222 | 1.250 | 1.091 |
+
+## noise1.1, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 1.434 | 0.869 | 1.003 | **0.857** |
+| nash:0.1 | 0.646 | 1.618 | 0.921 | 0.961 | **0.798** |
+| nash:0.3 | 1.871 | 2.294 | 1.132 | 1.370 | **1.066** |
+| nash:0.5 | 2.879 | 3.063 | 1.493 | 1.722 | **1.489** |
+| cfr:3 | 3.632 | 3.861 | 2.657 | 2.731 | **2.614** |
+| cfr:5 | 2.901 | 2.840 | 1.920 | 1.959 | **1.694** |
+| cfr:10 | 1.558 | 1.602 | 1.353 | 1.179 | **1.090** |
+| cfr:20 | 0.334 | 0.929 | 0.724 | 0.754 | **0.519** |
+| cfr:50 | 0.046 | 1.203 | 0.775 | 0.814 | **0.681** |
+| cfr:200 | 0.004 | 1.476 | 0.872 | 0.952 | **0.834** |
+| mean | 1.387 | 2.032 | 1.272 | 1.345 | 1.164 |
+
+## main_every, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.124 | 0.063 | 0.066 | 0.066 | **0.054** |
+| nash:0.1 | 0.646 | 0.666 | **0.204** | 0.331 | 0.310 | 0.215 |
+| nash:0.3 | 1.871 | 1.675 | 0.777 | 0.666 | 0.639 | **0.566** |
+| nash:0.5 | 2.879 | 2.267 | 1.297 | 0.986 | 1.071 | **0.887** |
+| cfr:3 | 3.632 | 4.316 | 2.523 | 2.355 | 2.291 | **2.089** |
+| cfr:5 | 2.901 | 2.464 | 1.988 | 1.377 | 1.355 | **1.338** |
+| cfr:10 | 1.558 | 0.856 | 1.490 | 0.511 | **0.510** | 0.638 |
+| cfr:20 | 0.334 | 0.793 | 0.313 | 0.409 | 0.439 | **0.267** |
+| cfr:50 | 0.046 | 0.096 | 0.084 | 0.076 | 0.071 | **0.064** |
+| cfr:200 | 0.004 | 0.104 | 0.058 | 0.072 | 0.080 | **0.058** |
+| mean | 1.387 | 1.336 | 0.880 | 0.685 | 0.683 | 0.618 |
+
+## main_every, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.545 | 0.253 | 0.438 | 0.436 | **0.155** |
+| nash:0.1 | 0.646 | 0.983 | 0.516 | 0.682 | 0.663 | **0.357** |
+| nash:0.3 | 1.871 | 2.167 | 1.145 | 1.355 | 1.376 | **0.757** |
+| nash:0.5 | 2.879 | 2.649 | 1.669 | 1.514 | 1.510 | **1.063** |
+| cfr:3 | 3.632 | 3.437 | **2.082** | 2.343 | 2.354 | 2.268 |
+| cfr:5 | 2.901 | 2.566 | 2.759 | 1.670 | 1.743 | **1.585** |
+| cfr:10 | 1.558 | 1.165 | 1.187 | 0.892 | 0.892 | **0.762** |
+| cfr:20 | 0.334 | 0.758 | 0.394 | 0.491 | 0.470 | **0.316** |
+| cfr:50 | 0.046 | 0.338 | 0.215 | 0.282 | 0.271 | **0.152** |
+| cfr:200 | 0.004 | 0.501 | 0.240 | 0.415 | 0.405 | **0.146** |
+| mean | 1.387 | 1.511 | 1.046 | 1.008 | 1.012 | 0.756 |
+
+## main_every, p = 0.5: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.769 | 0.950 | 0.628 | 0.631 | **0.378** |
+| nash:0.1 | 0.646 | 1.227 | 0.991 | 0.937 | 0.943 | **0.504** |
+| nash:0.3 | 1.871 | 2.052 | 1.276 | 1.459 | 1.481 | **0.799** |
+| nash:0.5 | 2.879 | 2.971 | 1.768 | 1.972 | 1.976 | **1.208** |
+| cfr:3 | 3.632 | 3.569 | **2.146** | 2.413 | 2.414 | 2.311 |
+| cfr:5 | 2.901 | 2.298 | 2.836 | 1.561 | **1.560** | 1.576 |
+| cfr:10 | 1.558 | 1.326 | 1.089 | 0.959 | 0.959 | **0.857** |
+| cfr:20 | 0.334 | 0.700 | 0.423 | 0.581 | 0.547 | **0.421** |
+| cfr:50 | 0.046 | 0.495 | 0.560 | 0.409 | 0.402 | **0.322** |
+| cfr:200 | 0.004 | 0.710 | 0.792 | 0.618 | 0.610 | **0.384** |
+| mean | 1.387 | 1.612 | 1.283 | 1.154 | 1.152 | 0.876 |
+
+## noise0.4_every, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 0.799 | 0.686 | 0.488 | **0.404** |
+| nash:0.1 | 0.646 | 1.123 | 0.670 | 0.493 | **0.402** |
+| nash:0.3 | 1.871 | 1.816 | 0.903 | 0.769 | **0.616** |
+| nash:0.5 | 2.879 | 2.429 | 1.160 | 1.163 | **0.942** |
+| cfr:3 | 3.632 | 3.607 | 2.530 | 2.046 | **2.043** |
+| cfr:5 | 2.901 | 2.507 | 2.123 | 1.436 | **1.289** |
+| cfr:10 | 1.558 | 1.418 | 1.426 | **0.869** | 0.929 |
+| cfr:20 | 0.334 | 0.728 | 0.596 | 0.496 | **0.437** |
+| cfr:50 | 0.046 | 0.678 | 0.522 | 0.494 | **0.373** |
+| cfr:200 | 0.004 | 0.675 | 0.695 | 0.469 | **0.378** |
+| mean | 1.387 | 1.578 | 1.131 | 0.872 | 0.781 |
+
+## noise0.4_every, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 0.742 | 0.766 | 0.558 | **0.468** |
+| nash:0.1 | 0.646 | 1.073 | 0.764 | 0.688 | **0.487** |
+| nash:0.3 | 1.871 | 1.711 | 1.165 | 1.036 | **0.739** |
+| nash:0.5 | 2.879 | 2.363 | 1.504 | 1.397 | **1.086** |
+| cfr:3 | 3.632 | 3.846 | **2.405** | 2.554 | 2.419 |
+| cfr:5 | 2.901 | 2.681 | 2.958 | 1.815 | **1.587** |
+| cfr:10 | 1.558 | 1.400 | 1.367 | **0.933** | 0.985 |
+| cfr:20 | 0.334 | 0.701 | 0.600 | 0.542 | **0.441** |
+| cfr:50 | 0.046 | 0.621 | 0.541 | 0.527 | **0.430** |
+| cfr:200 | 0.004 | 0.702 | 0.742 | 0.551 | **0.461** |
+| mean | 1.387 | 1.584 | 1.281 | 1.060 | 0.910 |
+
+## noise1.1_every, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 1.648 | 0.983 | 0.993 | **0.789** |
+| nash:0.1 | 0.646 | 1.887 | 1.082 | 1.000 | **0.749** |
+| nash:0.3 | 1.871 | 2.442 | 1.233 | 1.157 | **0.923** |
+| nash:0.5 | 2.879 | 3.063 | 1.425 | 1.456 | **1.265** |
+| cfr:3 | 3.632 | 3.664 | 2.478 | 2.191 | **2.053** |
+| cfr:5 | 2.901 | 2.373 | 1.767 | 1.545 | **1.416** |
+| cfr:10 | 1.558 | 1.714 | 1.579 | 1.118 | **1.089** |
+| cfr:20 | 0.334 | 1.160 | 0.853 | 0.780 | **0.593** |
+| cfr:50 | 0.046 | 1.325 | 0.943 | 0.883 | **0.716** |
+| cfr:200 | 0.004 | 1.637 | 1.032 | 1.001 | **0.795** |
+| mean | 1.387 | 2.091 | 1.337 | 1.212 | 1.039 |
+
+## noise1.1_every, p = 0.2: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 1.434 | 0.900 | 0.922 | **0.739** |
+| nash:0.1 | 0.646 | 1.618 | 1.033 | 0.965 | **0.759** |
+| nash:0.3 | 1.871 | 2.294 | 1.362 | 1.332 | **1.042** |
+| nash:0.5 | 2.879 | 3.063 | 1.741 | 1.683 | **1.438** |
+| cfr:3 | 3.632 | 3.861 | **2.408** | 2.632 | 2.532 |
+| cfr:5 | 2.901 | 2.840 | 2.600 | 1.932 | **1.737** |
+| cfr:10 | 1.558 | 1.602 | 1.442 | 1.137 | **1.130** |
+| cfr:20 | 0.334 | 0.929 | 0.767 | 0.735 | **0.571** |
+| cfr:50 | 0.046 | 1.203 | 0.853 | 0.778 | **0.678** |
+| cfr:200 | 0.004 | 1.476 | 0.910 | 0.955 | **0.757** |
+| mean | 1.387 | 2.032 | 1.402 | 1.307 | 1.138 |
+
+## iters5000, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | prev_tight | min |
+|---|---|---|---|---|---|---|
+| nash | 0.000 | 0.064 | 0.033 | 0.038 | 0.041 | **0.031** |
+| nash:0.3 | 1.871 | 1.729 | 0.840 | 0.745 | 0.741 | **0.622** |
+| cfr:5 | 2.901 | 2.468 | 1.291 | 1.436 | 1.437 | **1.261** |
+| cfr:10 | 1.558 | 0.853 | 1.207 | **0.554** | **0.554** | 0.618 |
+| cfr:50 | 0.046 | 0.144 | 0.076 | 0.116 | 0.113 | **0.068** |
+| mean | 1.275 | 1.051 | 0.689 | 0.578 | 0.577 | 0.520 |
+
+## depth2, p = 0: exploitability
+
+| Blueprint | Blueprint alone | First solve played on | bp | prev | min |
+|---|---|---|---|---|---|
+| nash | 0.000 | 0.160 | 0.054 | 0.069 | **0.051** |
+| nash:0.3 | 1.871 | 1.799 | 0.784 | 0.752 | **0.666** |
+| cfr:5 | 2.901 | 2.922 | 1.790 | 1.768 | **1.703** |
+| cfr:10 | 1.558 | 1.109 | 1.468 | **0.621** | 0.699 |
+| cfr:50 | 0.046 | 0.166 | 0.078 | 0.080 | **0.069** |
+| mean | 1.275 | 1.231 | 0.835 | 0.658 | 0.638 |
+
+# Means over the blueprints
+main            p 0: bp 0.708  prev 0.700  prev_tight 0.695  min 0.597
+main            p 0.2: bp 0.834  prev 1.050  prev_tight 1.052  min 0.778
+main            p 0.5: bp 0.931  prev 1.208  prev_tight 1.207  min 0.896
+noise0.4        p 0: bp 0.974  prev 0.899  min 0.780
+noise0.4        p 0.2: bp 1.067  prev 1.099  min 0.906
+noise1.1        p 0: bp 1.222  prev 1.250  min 1.091
+noise1.1        p 0.2: bp 1.272  prev 1.345  min 1.164
+main_every      p 0: bp 0.880  prev 0.685  prev_tight 0.683  min 0.618
+main_every      p 0.2: bp 1.046  prev 1.008  prev_tight 1.012  min 0.756
+main_every      p 0.5: bp 1.283  prev 1.154  prev_tight 1.152  min 0.876
+noise0.4_every  p 0: bp 1.131  prev 0.872  min 0.781
+noise0.4_every  p 0.2: bp 1.281  prev 1.060  min 0.910
+noise1.1_every  p 0: bp 1.337  prev 1.212  min 1.039
+noise1.1_every  p 0.2: bp 1.402  prev 1.307  min 1.138
+iters5000       p 0: bp 0.689  prev 0.578  prev_tight 0.577  min 0.520
+depth2          p 0: bp 0.835  prev 0.658  min 0.638
+
+# Mean RNR objective, p (value against the model) - (1 - p) exploitability
+main            p 0: bp -0.708  prev -0.700  prev_tight -0.695  min -0.597
+main            p 0.2: bp -0.204  prev -0.360  prev_tight -0.362  min -0.176
+main            p 0.5: bp +0.827  prev +0.737  prev_tight +0.738  min +0.838
+noise0.4        p 0: bp -0.974  prev -0.899  min -0.780
+noise0.4        p 0.2: bp -0.387  prev -0.408  min -0.282
+noise1.1        p 0: bp -1.222  prev -1.250  min -1.091
+noise1.1        p 0.2: bp -0.574  prev -0.624  min -0.505
+main_every      p 0: bp -0.880  prev -0.685  prev_tight -0.683  min -0.618
+main_every      p 0.2: bp -0.373  prev -0.327  prev_tight -0.330  min -0.158
+main_every      p 0.5: bp +0.651  prev +0.764  prev_tight +0.765  min +0.848
+noise0.4_every  p 0: bp -1.131  prev -0.872  min -0.781
+noise0.4_every  p 0.2: bp -0.558  prev -0.378  min -0.285
+noise1.1_every  p 0: bp -1.337  prev -1.212  min -1.039
+noise1.1_every  p 0.2: bp -0.679  prev -0.594  min -0.485
+iters5000       p 0: bp -0.689  prev -0.578  prev_tight -0.577  min -0.520
+depth2          p 0: bp -0.835  prev -0.658  min -0.638
+
+# Re-solving at every decision against reusing solves (blueprints where it is worse)
+main       p 0: bp 8 of 10  prev 4 of 10  prev_tight 3 of 10  min 6 of 10
+main       p 0.2: bp 9 of 10  prev 1 of 10  prev_tight 1 of 10  min 6 of 10
+main       p 0.5: bp 9 of 10  prev 2 of 10  prev_tight 2 of 10  min 6 of 10
+noise0.4   p 0: bp 7 of 10  prev 1 of 10  min 6 of 10
+noise0.4   p 0.2: bp 9 of 10  prev 1 of 10  min 7 of 10
+noise1.1   p 0: bp 8 of 10  prev 2 of 10  min 1 of 10
+noise1.1   p 0.2: bp 9 of 10  prev 2 of 10  min 3 of 10
+
+# Facts
+
+main, p = 0:
+  prev below bp on 3 of 10; bp lowest on 2; prev lowest on 0; prev_tight lowest on 1; min lowest on 7
+  bp         worse than the first solve: ['cfr:10']; violated 34-66%, EXP 0.28-1.95; mean value against the model +1.153
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.125
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.128
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.098
+
+main, p = 0.2:
+  prev below bp on 0 of 10; bp lowest on 3; prev lowest on 0; prev_tight lowest on 0; min lowest on 7
+  bp         worse than the first solve: never; violated 28-66%, EXP 0.41-2.43; mean value against the model +2.316
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.399
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.397
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.236
+
+main, p = 0.5:
+  prev below bp on 1 of 10; bp lowest on 4; prev lowest on 0; prev_tight lowest on 0; min lowest on 6
+  bp         worse than the first solve: never; violated 17-61%, EXP 0.90-2.35; mean value against the model +2.584
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.682
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.683
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.572
+
+noise0.4, p = 0:
+  prev below bp on 7 of 10; bp lowest on 0; prev lowest on 1; min lowest on 9
+  bp         worse than the first solve: never; violated 30-60%, EXP 0.71-1.31; mean value against the model +1.015
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.062
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.042
+
+noise0.4, p = 0.2:
+  prev below bp on 4 of 10; bp lowest on 0; prev lowest on 0; min lowest on 10
+  bp         worse than the first solve: never; violated 31-57%, EXP 0.79-1.81; mean value against the model +2.333
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.352
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.216
+
+noise1.1, p = 0:
+  prev below bp on 4 of 10; bp lowest on 1; prev lowest on 0; min lowest on 9
+  bp         worse than the first solve: never; violated 24-55%, EXP 0.50-1.12; mean value against the model +0.795
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +0.882
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +0.866
+
+noise1.1, p = 0.2:
+  prev below bp on 1 of 10; bp lowest on 0; prev lowest on 0; min lowest on 10
+  bp         worse than the first solve: never; violated 25-57%, EXP 0.57-1.34; mean value against the model +2.214
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.258
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.131
+
+main_every, p = 0:
+  prev below bp on 6 of 10; bp lowest on 1; prev lowest on 0; prev_tight lowest on 1; min lowest on 8
+  bp         worse than the first solve: ['cfr:10']; violated 30-74%, EXP 0.25-2.33; mean value against the model +1.153
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.125
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.128
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.098
+
+main_every, p = 0.2:
+  prev below bp on 3 of 10; bp lowest on 1; prev lowest on 0; prev_tight lowest on 0; min lowest on 9
+  bp         worse than the first solve: ['cfr:5', 'cfr:10']; violated 28-63%, EXP 0.38-2.47; mean value against the model +2.316
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.399
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.397
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.236
+
+main_every, p = 0.5:
+  prev below bp on 6 of 10; bp lowest on 1; prev lowest on 0; prev_tight lowest on 1; min lowest on 8
+  bp         worse than the first solve: ['nash', 'cfr:5', 'cfr:50', 'cfr:200']; violated 23-58%, EXP 0.79-2.48; mean value against the model +2.584
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.682
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.683
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.572
+
+noise0.4_every, p = 0:
+  prev below bp on 9 of 10; bp lowest on 0; prev lowest on 1; min lowest on 9
+  bp         worse than the first solve: ['cfr:10', 'cfr:200']; violated 26-54%, EXP 0.68-1.35; mean value against the model +1.015
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.062
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.042
+
+noise0.4_every, p = 0.2:
+  prev below bp on 9 of 10; bp lowest on 1; prev lowest on 1; min lowest on 8
+  bp         worse than the first solve: ['nash', 'cfr:5', 'cfr:200']; violated 25-54%, EXP 0.73-1.92; mean value against the model +2.333
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.352
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.216
+
+noise1.1_every, p = 0:
+  prev below bp on 8 of 10; bp lowest on 0; prev lowest on 0; min lowest on 10
+  bp         worse than the first solve: never; violated 23-52%, EXP 0.49-1.18; mean value against the model +0.795
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +0.882
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +0.866
+
+noise1.1_every, p = 0.2:
+  prev below bp on 7 of 10; bp lowest on 1; prev lowest on 0; min lowest on 9
+  bp         worse than the first solve: never; violated 28-58%, EXP 0.63-1.38; mean value against the model +2.214
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.258
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +2.131
+
+iters5000, p = 0:
+  prev below bp on 2 of 5; bp lowest on 0; prev lowest on 1; prev_tight lowest on 1; min lowest on 4
+  bp         worse than the first solve: ['cfr:10']; violated 42-64%, EXP 0.19-1.68; mean value against the model +1.405
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.140
+  prev_tight worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.138
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.174
+
+depth2, p = 0:
+  prev below bp on 3 of 5; bp lowest on 0; prev lowest on 1; min lowest on 4
+  bp         worse than the first solve: ['cfr:10']; violated 36-57%, EXP 0.24-2.26; mean value against the model +1.412
+  prev       worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.308
+  min        worse than the first solve: never; violated 0-0%, EXP 0.00-0.00; mean value against the model +1.189
